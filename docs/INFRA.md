@@ -6,10 +6,14 @@
 | MongoDB Atlas | Free cluster (AWS Frankfurt, EU_CENTRAL_1) | `delivery-cluster` → `mongodb+srv://delivery-cluster.rylsma5.mongodb.net` |
 | MongoDB Atlas | Database | `delivery` (collections: merchants, couriers, orders) |
 | Postman | Team workspace | `Delivery Platform` — collection `Delivery Platform API`, environment `Delivery - Local` |
-| Railway | Project | `delivery-platform` (env: production) |
-| Render | Workspace | `Marwa's workspace` — blueprint in `render.yaml` |
+| Railway | Project | `delivery-platform` — service `delivery-api` configured, waiting for Railway GitHub access |
+| Render | API web service (Frankfurt, free) | `delivery-api` → https://delivery-api-bwsz.onrender.com |
+| Render | Static site | `delivery-web` → https://delivery-web-0l0d.onrender.com |
+| Postman | Environment | `Delivery - Production (Render)` |
 
 Connection string format for `server/.env` (get the real user/password from the Team Leader, never commit it):
 ```
 MONGODB_URI=mongodb+srv://<user>:<password>@delivery-cluster.rylsma5.mongodb.net/delivery?retryWrites=true&w=majority
 ```
+
+Note: Render is not linked to GitHub, so pushes to `main` do not auto-deploy. Trigger a manual deploy from the Render dashboard (or connect GitHub under Render → Account Settings → Git Deployment Credentials).

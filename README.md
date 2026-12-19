@@ -5,6 +5,11 @@ Merchant → Courier → Customer → Operations, sharing one order lifecycle:
 
 **Stack:** React (Vite) · Node.js / Express · MongoDB (Mongoose) — or in-memory demo data when no DB is set · Leaflet + OpenStreetMap for maps.
 
+## Live demo
+- Web: https://delivery-web-0l0d.onrender.com  (`/merchant`, `/courier`, `/track/ord-1001`, `/ops`)
+- API: https://delivery-api-bwsz.onrender.com/api/health
+- Free Render plan: the API sleeps after ~15 min idle; the first request can take ~50 s.
+
 ## Quick start (VS Code)
 Requires Node.js 20+.
 ```bash
