@@ -1,0 +1,28 @@
+# Render Blueprint: API (web service) + React (static site).
+# Set MONGODB_URI (MongoDB Atlas) and VITE_API_URL in the Render dashboard.
+services:
+  - type: web
+    name: delivery-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+  - type: web
+    name: delivery-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
