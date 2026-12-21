@@ -197,7 +197,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 201
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
               }
             }
           ],
@@ -260,7 +262,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 401
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
               }
             }
           ],
@@ -294,7 +298,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 401
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
               }
             }
           ],
@@ -532,7 +538,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 201
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
               }
             }
           ],
@@ -566,7 +574,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 409
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
               }
             }
           ],
@@ -721,7 +731,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 400
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
               }
             }
           ],
@@ -912,7 +924,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 400
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
               }
             }
           ],
@@ -1060,7 +1074,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 201
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
               }
             }
           ],
@@ -1309,7 +1325,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": 403
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
               }
             }
           ],
