@@ -3,7 +3,11 @@
 Merchant → Courier → Customer → Operations, sharing one order lifecycle:
 `CREATED → ASSIGNED → IN_DELIVERY → DELIVERED` (+ `CANCELLED`, `DELAYED`).
 
-**Stack:** React (Vite) · Node.js / Express · MongoDB (Mongoose) — or in-memory demo data when no DB is set · Leaflet + OpenStreetMap for maps.
+**A multi-tenant SaaS:** every merchant signs up, picks a plan (Starter / Growth / Business / Fleet) and only sees its own data. Also: courier sign-up, on-demand vehicles (motorcycle → half truck), complaints and courier ratings.
+
+**Stack:** React (Vite) · Node.js / Express · MongoDB · JWT auth · Leaflet + OpenStreetMap.
+
+**Demo accounts** (password `Demo@1234`): `merchant1@demo.local`, `merchant2@demo.local`, `courier1@demo.local`, `courier2@demo.local`, `admin@demo.local` — or use the one-click buttons on `/login`.
 
 ## Live demo
 - Web: https://delivery-web-0l0d.onrender.com  (`/merchant`, `/courier`, `/track/ord-1001`, `/ops`)
@@ -31,6 +35,11 @@ Run API tests: `npm test`
 | `/courier` | Courier App — accept order, change status until delivery | Member 2 | `feature/courier-app` |
 | `/track/:orderId` | Customer Tracking | Member 3 | `feature/customer-tracking` |
 | `/ops` | Operations Dashboard — map, orders, couriers | Member 4 | `feature/operations-dashboard` |
+| `/signup`, `/pricing` | Merchant sign-up, plans & return policy | Member 1 | `feature/merchant-signup`, `feature/merchant-pricing` |
+| `/join` | Become a courier (application) | Member 2 | `feature/courier-join` |
+| `/vehicle`, `/complaints/new` | Request a vehicle · report a problem | Member 3 | `feature/request-vehicle`, `feature/complaints` |
+| `/ops/queues` | Applications · complaints · vehicle requests | Member 4 | `feature/ops-queues` |
+| `/login` + `server/` | Sign-in, API v2, integration | Team Leader | `feature/saas-api` |
 | `server/` | Core API, integration, review, final testing | Team Leader | `feature/api-*` |
 
 ## Project layout

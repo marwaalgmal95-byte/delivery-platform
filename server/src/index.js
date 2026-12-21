@@ -1,15 +1,19 @@
 import 'dotenv/config';
+import { config, isProd } from './config.js';
 import { createApp } from './app.js';
 import { createMemoryStore } from './store/memory.js';
 import { createMongoStore } from './store/mongo.js';
+import { seedDemo } from './demo.js';
 
-const PORT = Number(process.env.PORT) || 4000;
-const uri = process.env.MONGODB_URI;
+if (isProd && config.jwtSecret === 'dev-only-secret-change-me') {
+  console.error('JWT_SECRET must be set in production.');
+  process.exit(1);
+}
 
-const store = uri ? createMongoStore(uri) : createMemoryStore();
+const store = config.mongoUri ? createMongoStore(config.mongoUri) : createMemoryStore();
 await store.connect();
+if (config.seedDemo) await seedDemo(store);
 
-createApp(store).listen(PORT, () => {
-  console.log(`API running on http://localhost:${PORT} (store: ${store.kind})`);
-  if (!uri) console.log('MONGODB_URI not set -> using in-memory demo data (resets on restart).');
+createApp(store).listen(config.port, () => {
+  console.log(`API v2 on http://localhost:${config.port} (store: ${store.kind}, demo data: ${config.seedDemo})`);
 });
