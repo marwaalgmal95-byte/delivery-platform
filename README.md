@@ -1,7 +1,7 @@
 # Delivery Platform — منصة التوصيل
 
 Merchant → Courier → Customer → Operations, sharing one order lifecycle:
-`CREATED → ASSIGNED → IN_DELIVERY → DELIVERED` (+ `CANCELLED`, `DELAYED`).
+`CREATED → ASSIGNED → IN_DELIVERY → DELIVERED` (+ `CANCELLED`, `DELAYED`, `RETURNED`).
 
 **A multi-tenant SaaS:** every merchant signs up, picks a plan (Starter / Growth / Business / Fleet) and only sees its own data. Also: courier sign-up, on-demand vehicles (motorcycle → half truck), complaints and courier ratings.
 
