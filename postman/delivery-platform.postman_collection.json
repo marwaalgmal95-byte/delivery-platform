@@ -1,12 +1,12 @@
 {
   "info": {
-    "name": "Delivery Platform API",
-    "description": "Full order cycle. Run the \"Order cycle\" folder top to bottom (or with the Collection Runner). See docs/API.md.",
+    "name": "Delivery Platform API v2 (SaaS)",
+    "description": "Run top to bottom (Collection Runner). Logins store one token per role. Contract: docs/API.md v2.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Health & meta",
+      "name": "0 · Public",
       "item": [
         {
           "name": "Health",
@@ -23,20 +23,15 @@
           ],
           "request": {
             "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/health",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "health"
-              ]
-            }
+            "url": "{{baseUrl}}/health"
           }
         },
         {
-          "name": "Stats",
+          "name": "Meta (enums, fees)",
           "event": [
             {
               "listen": "test",
@@ -50,20 +45,15 @@
           ],
           "request": {
             "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/stats",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "stats"
-              ]
-            }
+            "url": "{{baseUrl}}/meta"
           }
         },
         {
-          "name": "Statuses & transitions",
+          "name": "Plans",
           "event": [
             {
               "listen": "test",
@@ -77,26 +67,259 @@
           ],
           "request": {
             "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/meta/statuses",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "meta",
-                "statuses"
-              ]
-            }
+            "url": "{{baseUrl}}/plans"
           }
         }
       ]
     },
     {
-      "name": "Order cycle",
+      "name": "1 · Auth",
       "item": [
         {
-          "name": "1. Merchant creates order",
+          "name": "Login as admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token_admin\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@demo.local\",\n  \"password\": \"Demo@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as merchant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token_merchant\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"merchant1@demo.local\",\n  \"password\": \"Demo@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as courier",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token_courier\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"courier1@demo.local\",\n  \"password\": \"Demo@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register new merchant (tenant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessName\": \"Cairo Bakery {{$timestamp}}\",\n  \"name\": \"Mona\",\n  \"email\": \"mona{{$timestamp}}@example.com\",\n  \"password\": \"secret123\",\n  \"phone\": \"01012345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Wrong password → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"merchant1@demo.local\",\n  \"password\": \"nope-nope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "No token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 · Order cycle",
+      "item": [
+        {
+          "name": "Merchant creates order (2 phones)",
           "event": [
             {
               "listen": "test",
@@ -104,33 +327,33 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-                  "const o = pm.response.json();",
-                  "pm.collectionVariables.set(\"orderId\", o.id);",
-                  "pm.test(\"CREATED\", () => pm.expect(o.status).to.eql(\"CREATED\"));"
+                  "pm.collectionVariables.set(\"orderId\", pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
+            "url": "{{baseUrl}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"merchantId\": \"m1\",\n  \"customerName\": \"Postman Customer\",\n  \"customerPhone\": \"0540000099\",\n  \"address\": \"Al Olaya, Riyadh\",\n  \"amount\": 75,\n  \"location\": {\n    \"lat\": 24.74,\n    \"lng\": 46.65\n  },\n  \"notes\": \"\"\n}",
+              "raw": "{\n  \"customerName\": \"Postman Customer\",\n  \"customerPhone\": \"0540000099\",\n  \"customerPhoneAlt\": \"0540000098\",\n  \"address\": \"Al Olaya\",\n  \"amount\": 200,\n  \"location\": {\n    \"lat\": 24.74,\n    \"lng\": 46.65\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -140,7 +363,7 @@
           }
         },
         {
-          "name": "2. Courier lists available orders",
+          "name": "Courier: available (priority first, phones hidden)",
           "event": [
             {
               "listen": "test",
@@ -148,77 +371,59 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"contains new order\", () => pm.expect(pm.response.json().map(o => o.id)).to.include(pm.collectionVariables.get(\"orderId\")));"
+                  "const o = pm.response.json().find(x => x.id === pm.collectionVariables.get(\"orderId\"));",
+                  "pm.test(\"phone hidden\", () => pm.expect(o.customerPhone).to.eql(null));"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders?status=CREATED",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ],
-              "query": [
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "status",
-                  "value": "CREATED"
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
                 }
               ]
-            }
+            },
+            "header": [],
+            "url": "{{baseUrl}}/orders?scope=available"
           }
         },
         {
-          "name": "3. Courier accepts (assign)",
+          "name": "Courier accepts",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"ASSIGNED\", () => pm.expect(pm.response.json().status).to.eql(\"ASSIGNED\"));"
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
           "request": {
             "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/{{orderId}}/assign",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "{{orderId}}",
-                "assign"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
               ]
             },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"courierId\": \"{{courierId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/assign"
           }
         },
         {
-          "name": "4. Customer tracks order",
+          "name": "Customer tracks (public)",
           "event": [
             {
               "listen": "test",
@@ -232,52 +437,45 @@
           ],
           "request": {
             "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders/{{orderId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "{{orderId}}"
-              ]
-            }
+            "url": "{{baseUrl}}/track/{{orderId}}"
           }
         },
         {
-          "name": "5. Courier starts delivery",
+          "name": "Courier: IN_DELIVERY",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"IN_DELIVERY\", () => pm.expect(pm.response.json().status).to.eql(\"IN_DELIVERY\"));"
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
           "request": {
             "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/{{orderId}}/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "{{orderId}}",
-                "status"
-              ]
-            },
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"IN_DELIVERY\",\n  \"note\": \"Picked up\"\n}",
@@ -290,50 +488,7 @@
           }
         },
         {
-          "name": "6. Courier location update",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/couriers/{{courierId}}/location",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "couriers",
-                "{{courierId}}",
-                "location"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"location\": {\n    \"lat\": 24.76,\n    \"lng\": 46.64\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "7. Courier confirms delivery",
+          "name": "Courier: DELIVERED (fees computed)",
           "event": [
             {
               "listen": "test",
@@ -341,163 +496,164 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"DELIVERED\", () => pm.expect(pm.response.json().status).to.eql(\"DELIVERED\"));"
+                  "pm.test(\"fees\", () => pm.expect(pm.response.json().fees.commissionPct).to.eql(3));"
                 ]
               }
             }
           ],
           "request": {
             "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/{{orderId}}/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "{{orderId}}",
-                "status"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"DELIVERED\",\n  \"note\": \"Handed to customer\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "8. Operations sees all orders",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Couriers & merchants",
-      "item": [
-        {
-          "name": "List couriers",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/couriers",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "couriers"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Available couriers",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/couriers?status=AVAILABLE",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "couriers"
-              ],
-              "query": [
+            "auth": {
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "status",
-                  "value": "AVAILABLE"
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
                 }
               ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "Get courier",
+          "name": "Customer rates courier",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/couriers/{{courierId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "couriers",
-                "{{courierId}}"
-              ]
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/track/{{orderId}}/rating",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0540000098\",\n  \"stars\": 5,\n  \"comment\": \"Fast and polite\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
         {
-          "name": "Set courier status",
+          "name": "Rate twice → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/track/{{orderId}}/rating",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0540000098\",\n  \"stars\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · Return flow",
+      "item": [
+        {
+          "name": "Create order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"returnId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Return Test\",\n  \"customerPhone\": \"0540000077\",\n  \"customerPhoneAlt\": \"0540000076\",\n  \"address\": \"Hittin\",\n  \"amount\": 90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Accept",
           "event": [
             {
               "listen": "test",
@@ -511,26 +667,55 @@
           ],
           "request": {
             "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{returnId}}/assign"
+          }
+        },
+        {
+          "name": "IN_DELIVERY",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/couriers/{{courierId}}/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "couriers",
-                "{{courierId}}",
-                "status"
-              ]
-            },
+            "url": "{{baseUrl}}/orders/{{returnId}}/status",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"AVAILABLE\"\n}",
+              "raw": "{\n  \"status\": \"IN_DELIVERY\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -540,7 +725,128 @@
           }
         },
         {
-          "name": "List merchants",
+          "name": "RETURNED without reason → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{returnId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RETURNED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RETURNED with reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{returnId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RETURNED\",\n  \"note\": \"No answer on both phones\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Courier credits now ≥ 3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"credits\", () => pm.expect(pm.response.json().feeCredits).to.be.at.least(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_courier}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/couriers/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 · SaaS plan",
+      "item": [
+        {
+          "name": "My account + usage",
           "event": [
             {
               "listen": "test",
@@ -554,25 +860,65 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/merchants",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "merchants"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
               ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/merchants/me"
+          }
+        },
+        {
+          "name": "Accept return policy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/merchants/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnPolicyAccepted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
-        }
-      ]
-    },
-    {
-      "name": "Error cases",
-      "item": [
+        },
         {
-          "name": "Missing fields → 400",
+          "name": "Fleet without courier count → 400",
           "event": [
             {
               "listen": "test",
@@ -586,24 +932,26 @@
           ],
           "request": {
             "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders"
-              ]
-            },
+            "url": "{{baseUrl}}/merchants/me/subscription",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"merchantId\": \"m1\"\n}",
+              "raw": "{\n  \"planId\": \"FLEET\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -613,111 +961,40 @@
           }
         },
         {
-          "name": "Unknown order → 404",
+          "name": "Switch to Growth",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/orders/does-not-exist",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "does-not-exist"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Invalid transition → 409",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/ord-1002/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "ord-1002",
-                "status"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
                 }
-              }
-            }
-          }
-        },
-        {
-          "name": "Assign offline courier → 409",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
+              ]
+            },
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{baseUrl}}/orders/ord-1002/assign",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "orders",
-                "ord-1002",
-                "assign"
-              ]
-            },
+            "url": "{{baseUrl}}/merchants/me/subscription",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courierId\": \"c3\"\n}",
+              "raw": "{\n  \"planId\": \"GROWTH\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -727,16 +1004,380 @@
           }
         }
       ]
+    },
+    {
+      "name": "5 · Public forms",
+      "item": [
+        {
+          "name": "Join as courier",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"appId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/courier-applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Youssef\",\n  \"email\": \"youssef{{$timestamp}}@example.com\",\n  \"password\": \"courier123\",\n  \"phone\": \"01099998888\",\n  \"city\": \"Cairo\",\n  \"vehicleType\": \"motorcycle\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Vehicle pricing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/vehicle-requests/pricing"
+          }
+        },
+        {
+          "name": "Request a quarter truck",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/vehicle-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleType\": \"quarter_truck\",\n  \"pickupAddress\": \"Warehouse A\",\n  \"dropoffAddress\": \"Shop B\",\n  \"distanceKm\": 12,\n  \"scheduledAt\": \"2027-01-05T09:00:00Z\",\n  \"cargoDescription\": \"20 boxes\",\n  \"contactName\": \"Hany\",\n  \"contactPhone\": \"01011112222\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Customer complaint (no account)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"complaintId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/complaints",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"DELAY\",\n  \"message\": \"Arrived 40 minutes late\",\n  \"againstRole\": \"courier\",\n  \"contactPhone\": \"0540000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 · Operations (admin)",
+      "item": [
+        {
+          "name": "Stats (MRR, queues)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/stats"
+          }
+        },
+        {
+          "name": "Pending applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/courier-applications?status=PENDING"
+          }
+        },
+        {
+          "name": "Approve application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/courier-applications/{{appId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Open complaints",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/complaints?status=OPEN"
+          }
+        },
+        {
+          "name": "Resolve complaint",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/complaints/{{complaintId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolution\": \"Courier warned; delivery fee refunded\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Merchant cannot read stats → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_merchant}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/stats"
+          }
+        }
+      ]
     }
   ],
   "variable": [
     {
-      "key": "orderId",
-      "value": "ord-1001"
+      "key": "token_admin",
+      "value": ""
     },
     {
-      "key": "courierId",
-      "value": "c1"
+      "key": "token_merchant",
+      "value": ""
+    },
+    {
+      "key": "token_courier",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "returnId",
+      "value": ""
+    },
+    {
+      "key": "appId",
+      "value": ""
+    },
+    {
+      "key": "complaintId",
+      "value": ""
     }
   ]
 }

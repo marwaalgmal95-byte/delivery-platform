@@ -12,7 +12,7 @@ export default function CustomerTracking() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    api.getOrder(orderId)
+    api.track(orderId)
       .then(setOrder)
       .catch((e) => setError(e.status === 404 ? 'Order not found' : e.message));
   }, [orderId]);
