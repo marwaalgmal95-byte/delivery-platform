@@ -10,7 +10,7 @@ Always go through `client/src/shared/api.js`. Changes to this file go through th
 | Orders | 1 customer phone | **2 phones** (`customerPhone`, `customerPhoneAlt`), new status **RETURNED**, fees on delivery |
 | Business | — | **plans** (Starter / Growth / Business / Fleet), monthly order limits, simulated checkout |
 | New features | — | courier sign-up, vehicle requests, complaints, courier ratings |
-| Tracking | `GET /orders/:id` | public **`GET /track/:id`** (no phone numbers) |
+| Tracking | `GET /orders/:id` | public **`GET /track/:token`** (no phone numbers) |
 
 ## Auth
 Send `Authorization: Bearer <token>` (api.js does it for you). Tokens last 7 days.
@@ -39,6 +39,35 @@ CREATED → ASSIGNED → IN_DELIVERY → DELIVERED
 | CANCELLED | the order's merchant, or admin |
 
 Anything else → `409 INVALID_TRANSITION` with `details.allowed`.
+
+| From → to | Condition | Money |
+|---|---|---|
+| CREATED → ASSIGNED | courier AVAILABLE and below the cash limit; the first one wins | — |
+| CREATED / ASSIGNED → CANCELLED | before the courier leaves with the goods | none |
+| ASSIGNED → CREATED | courier releases; automatic dispatch skips them for this order | none |
+| ASSIGNED → IN_DELIVERY | goods picked up from the merchant | — |
+| IN_DELIVERY / DELAYED → DELIVERED | 4-digit customer code when `requireDeliveryCode` is on (off by default) | one ledger entry |
+| IN_DELIVERY / DELAYED → RETURNED | reason required; goods go back to the merchant | `returnFee` on the merchant (default 0) |
+
+Every change checks that nobody changed the order first. If someone did: `409 ORDER_CHANGED` (or `ORDER_TAKEN` on accept) → refresh. The courier who loses an accept race may also get `404`, because the order left their list.
+
+## Automatic dispatch
+`POST /orders/:id/dispatch` (merchant, admin) gives the order to the **nearest** courier (Haversine from the merchant's location). Left out: not AVAILABLE, location older than 120 s, at the cash limit, or released this order before. After 5 attempts, or when nobody fits → `409 DISPATCH_ESCALATED`, and the order counts in `stats.escalatedOrders`. Couriers can still accept it by hand.
+`GET /orders/:id/candidates` (admin) → `{ candidates: [{ courierId, name, distanceKm }], excluded: [{ courierId, reason }] }`.
+
+## Money ledger
+Append-only: no edit, no delete. Amounts in `lines` are whole minor units (piastres) and add up to 0. The entry `id` is the idempotency key. Mistakes are fixed with a reversal.
+
+| Method | Path | Body | Who |
+|---|---|---|---|
+| GET | `/ledger?orderId=&courierId=&merchantId=&type=` | | admin |
+| GET | `/ledger/summary` | → `accounts`, `cashByCourier`, `balanced` | admin |
+| POST | `/ledger/:id/reverse` | `{ reason }` (URL-encode the id) | admin |
+| POST | `/ledger/reconcile` | posts entries missing after a crash; safe to repeat | admin |
+| POST | `/couriers/:id/settlements` | `{ receivedAmount, note }` — always settles all the cash; `note` required on a shortage or surplus | admin |
+| GET | `/merchants/me/balance` | → `{ due, currency }` what the platform owes the merchant | merchant |
+
+A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` on accept until settled. `GET /couriers/me` returns `cashOnHand` and `maxCashOnHand`.
 
 ## Fees and returns (team rules)
 - Customer pays `deliveryFee` (default 25 `CURRENCY`).
@@ -87,8 +116,8 @@ Anything else → `409 INVALID_TRANSITION` with `details.allowed`.
 ## Public pages
 | Method | Path | Body | Page |
 |---|---|---|---|
-| GET | `/track/:id` | → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
-| POST | `/track/:id/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
+| GET | `/track/:token` | the secret link from `order.trackingPath` (not the order id; demo orders `ord-1001`, `ord-1002` keep short links; expires after 30 days) → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
+| POST | `/track/:token/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
 | POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, city, vehicleType, experienceYears? }` | Join as a courier |
 | GET | `/vehicle-requests/pricing` | → base + per-km by vehicle | Request a vehicle |
 | POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone }` → `estimatedPrice` | Request a vehicle |
@@ -107,6 +136,9 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 | PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
 | GET | `/meta` | all enums, transitions, fees, currency (public) |
 
+## Dates and currency
+The API stores and returns UTC. Show dates and money with `client/src/shared/format.js` (Africa/Cairo, EGP).
+
 ## Errors
 `{ "error": { "code", "message", "details?" } }` — `details` maps field → message for forms.
 
@@ -117,5 +149,5 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 | 402 | `PLAN_LIMIT_REACHED` |
 | 403 | `FORBIDDEN` (wrong role) |
 | 404 | `NOT_FOUND` (also for other tenants' data) |
-| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
+| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
 | 500 | `INTERNAL` |

@@ -6,4 +6,5 @@ export const STATUS_COLORS = {
   DELIVERED: '#16a34a',
   CANCELLED: '#dc2626',
   DELAYED: '#9333ea',
+  RETURNED: '#be185d',
 };

@@ -19,9 +19,17 @@ export function createMemoryStore() {
     async get(name, id) { return clone(col(name).find((d) => d.id === id) || null); },
     async findOne(name, filter) { return clone(col(name).find((d) => matches(d, filter)) || null); },
     async insert(name, doc) {
-      if (col(name).some((d) => d.id === doc.id)) throw new Error(`duplicate id ${doc.id} in ${name}`);
+      if (col(name).some((d) => d.id === doc.id)) throw Object.assign(new Error(`duplicate id ${doc.id} in ${name}`), { code: 11000 });
       col(name).push(clone(doc));
       return clone(doc);
+    },
+    // Atomic compare-and-set: applies the patch only if the record still matches `expected`, else returns null.
+    async updateWhere(name, id, expected, patch) {
+      const rows = col(name);
+      const i = rows.findIndex((d) => d.id === id && matches(d, expected));
+      if (i < 0) return null;
+      rows[i] = { ...rows[i], ...clone(patch) };
+      return clone(rows[i]);
     },
     async update(name, id, patch) {
       const rows = col(name);

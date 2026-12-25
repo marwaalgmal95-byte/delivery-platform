@@ -60,17 +60,20 @@ export const api = {
   createOrder: (order) => post('/orders', order), // needs customerPhone AND customerPhoneAlt
   acceptOrder: (id) => patch(`/orders/${id}/assign`), // courier takes it
   assignOrder: (id, courierId) => patch(`/orders/${id}/assign`, { courierId }), // admin
-  updateStatus: (id, status, note) => patch(`/orders/${id}/status`, { status, note }), // RETURNED needs a note
+  updateStatus: (id, status, note, code) => patch(`/orders/${id}/status`, { status, note, code }), // RETURNED needs a note; code only if meta.requireDeliveryCode
+  dispatchOrder: (id) => post(`/orders/${id}/dispatch`), // merchant / admin: nearest courier
+  dispatchCandidates: (id) => request(`/orders/${id}/candidates`), // admin
 
   // merchant account & SaaS plan
   myMerchant: () => request('/merchants/me'),
   updateMyMerchant: (fields) => patch('/merchants/me', fields), // e.g. { returnPolicyAccepted: true }
   choosePlan: (planId, dedicatedCouriers) => post('/merchants/me/subscription', { planId, dedicatedCouriers }),
   cancelPlan: () => post('/merchants/me/subscription/cancel'),
+  myBalance: () => request('/merchants/me/balance'), // { due, entries, currency }
   myComplaints: () => request('/complaints/mine'),
 
   // courier
-  myCourier: () => request('/couriers/me'),
+  myCourier: () => request('/couriers/me'), // incl. cashOnHand, maxCashOnHand
   setMyLocation: (location) => patch('/couriers/me/location', { location }),
   setMyAvailability: (status) => patch('/couriers/me/status', { status }), // AVAILABLE | OFFLINE
   courierRatings: (courierId) => request(`/couriers/${courierId}/ratings`),
@@ -81,6 +84,10 @@ export const api = {
   // admin / operations
   stats: () => request('/stats'),
   listCouriers: (filter) => request(`/couriers${qs(filter)}`),
+  settleCourier: (courierId, receivedAmount, note) => post(`/couriers/${courierId}/settlements`, { receivedAmount, note }),
+  ledger: (filter) => request(`/ledger${qs(filter)}`), // { orderId, courierId, merchantId, type }
+  ledgerSummary: () => request('/ledger/summary'),
+  reverseEntry: (id, reason) => post(`/ledger/${encodeURIComponent(id)}/reverse`, { reason }),
   listMerchants: () => request('/merchants'),
   applications: (status) => request(`/courier-applications${qs({ status })}`),
   reviewApplication: (id, status, note) => patch(`/courier-applications/${id}`, { status, note }),

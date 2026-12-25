@@ -7,11 +7,16 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8
+        ports: ['27017:27017']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm --prefix server ci
       - run: npm --prefix server test
+        env: { TEST_MONGODB_URI: 'mongodb://127.0.0.1:27017/delivery_test' }
       - run: npm --prefix client ci
       - run: npm --prefix client run build

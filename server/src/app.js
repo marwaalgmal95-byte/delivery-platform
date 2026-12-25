@@ -10,6 +10,7 @@ import {
 import { authRoutes } from './routes/auth.js';
 import { orderRoutes } from './routes/orders.js';
 import { courierRoutes, merchantRoutes, planRoutes } from './routes/people.js';
+import { ledgerRoutes, cashByCourier } from './ledger.js';
 import { trackRoutes, applicationRoutes, vehicleRoutes, complaintRoutes } from './routes/public.js';
 
 export function createApp(store) {
@@ -26,6 +27,8 @@ export function createApp(store) {
     courierStatuses: Object.keys(COURIER_STATUS), vehicleTypes: VEHICLE_TYPES, complaintCategories: COMPLAINT_CATEGORIES,
     currency: config.currency, platformFee: config.platformFee, defaultDeliveryFee: config.defaultDeliveryFee,
     returnCompensationCredits: config.returnCompensationCredits, slaMinutes: config.slaMinutes,
+    timezone: config.timezone, maxCashOnHand: config.maxCashOnHand, returnFee: config.returnFee, requireDeliveryCode: config.requireDeliveryCode,
+    dispatch: { maxLocationAgeSeconds: config.maxLocationAgeSeconds, maxAttempts: config.maxDispatchAttempts },
   }));
 
   app.use('/api/auth', authRoutes(store));
@@ -33,6 +36,7 @@ export function createApp(store) {
   app.use('/api/orders', orderRoutes(store));
   app.use('/api/couriers', courierRoutes(store));
   app.use('/api/merchants', merchantRoutes(store));
+  app.use('/api/ledger', ledgerRoutes(store));
   app.use('/api/track', trackRoutes(store));
   app.use('/api/courier-applications', applicationRoutes(store));
   app.use('/api/vehicle-requests', vehicleRoutes(store));
@@ -55,6 +59,8 @@ export function createApp(store) {
       currency: config.currency,
       openComplaints: complaints.filter((c) => c.status === 'OPEN' || c.status === 'IN_REVIEW').length,
       pendingApplications: apps.filter((a) => a.status === 'PENDING').length,
+      escalatedOrders: orders.filter((o) => o.status === 'CREATED' && o.dispatch?.escalatedAt).length,
+      cashWithCouriers: Object.values(await cashByCourier(store)).reduce((s, n) => s + n, 0),
       openVehicleRequests: vehicles.filter((v) => v.status === 'OPEN').length,
     });
   }));
