@@ -5,6 +5,7 @@ import { wrap, badRequest, notFound, conflict, forbidden } from '../errors.js';
 import { check } from '../validate.js';
 import { requireRole, hashPassword, newId } from '../auth.js';
 import { config } from '../config.js';
+import { findTracked, deliveryCode } from '../tracking.js';
 import {
   VEHICLE_TYPES, VEHICLE_PRICING, APPLICATION_STATUS, VEHICLE_REQUEST_STATUS, COMPLAINT_STATUS, COMPLAINT_CATEGORIES,
 } from '../constants.js';
@@ -16,12 +17,14 @@ export function trackRoutes(store) {
   const r = Router();
   // Customer view: no phone numbers, no fees.
   r.get('/:id', wrap(async (req, res) => {
-    const o = await store.get('orders', req.params.id);
+    const o = await findTracked(store, req.params.id);
     if (!o) throw notFound('Order');
+    const showCode = config.requireDeliveryCode && ['ASSIGNED', 'IN_DELIVERY', 'DELAYED'].includes(o.status);
     const [m, c] = await Promise.all([store.get('merchants', o.merchantId), o.courierId ? store.get('couriers', o.courierId) : null]);
     res.json({
       id: o.id, status: o.status, merchantName: m?.name || null, customerName: o.customerName, address: o.address, location: o.location,
       amount: o.amount, deliveryFee: o.deliveryFee, currency: config.currency, rated: !!o.rated,
+      deliveryCode: showCode ? deliveryCode(o.id) : null,
       courier: c ? { name: c.name, vehicleType: c.vehicleType, ratingAvg: c.ratingAvg, location: c.location } : null,
       history: o.history.map(({ status, at, note }) => ({ status, at, note })), createdAt: o.createdAt, updatedAt: o.updatedAt,
     });
@@ -31,7 +34,7 @@ export function trackRoutes(store) {
     const b = check(req.body, {
       phone: { type: 'phone', required: true }, stars: { type: 'int', required: true, min: 1, max: 5 }, comment: { type: 'string', max: 500, default: '' },
     });
-    const o = await store.get('orders', req.params.id);
+    const o = await findTracked(store, req.params.id);
     if (!o || (b.phone !== o.customerPhone && b.phone !== o.customerPhoneAlt)) throw notFound('Order');
     if (o.status !== 'DELIVERED') throw conflict('You can rate after the order is delivered', null, 'NOT_DELIVERED');
     if (o.rated) throw conflict('This order is already rated', null, 'ALREADY_RATED');

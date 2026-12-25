@@ -52,7 +52,7 @@ export async function seedDemo(store) {
   }
   for (const o of ORDERS) {
     const existing = await store.get('orders', o.id);
-    const base = { status: 'CREATED', courierId: null, deliveryFee: config.defaultDeliveryFee, fees: null, rated: false, returnReason: null };
+    const base = { status: 'CREATED', courierId: null, deliveryFee: config.defaultDeliveryFee, fees: null, rated: false, returnReason: null, version: 0, trackingToken: o.id, dispatch: { attempts: 0, rejectedBy: [], escalatedAt: null } };
     if (!existing) {
       await store.insert('orders', { ...o, ...base, history: [{ status: 'CREATED', at: t, by: 'seed', note: 'Seeded' }], createdAt: t, updatedAt: t });
     } else if (existing.customerPhoneAlt === undefined) {

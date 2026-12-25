@@ -114,16 +114,16 @@ test('plans: limit enforced, upgrade lifts it, Fleet needs courier count, cancel
 test('public tracking hides phones; rating needs delivery + matching phone; average updates', async () => {
   const { as, anon, store } = await setup();
   const o = (await as('m1').post('/api/orders').send(newOrder()).expect(201)).body;
-  const tr = (await anon.get(`/api/track/${o.id}`).expect(200)).body;
+  const tr = (await anon.get(`/api${o.trackingPath}`).expect(200)).body;
   assert.equal(tr.customerPhone, undefined);
   assert.equal(tr.merchantName, 'Al Noor Restaurant');
-  await anon.post(`/api/track/${o.id}/rating`).send({ phone: '0500000099', stars: 5 }).expect(409);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000099', stars: 5 }).expect(409);
   await as('c1').patch(`/api/orders/${o.id}/assign`).expect(200);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'IN_DELIVERY' }).expect(200);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'DELIVERED' }).expect(200);
-  await anon.post(`/api/track/${o.id}/rating`).send({ phone: '0599999999', stars: 5 }).expect(404);
-  await anon.post(`/api/track/${o.id}/rating`).send({ phone: '0500000098', stars: 4, comment: 'Fast' }).expect(201);
-  await anon.post(`/api/track/${o.id}/rating`).send({ phone: '0500000098', stars: 4 }).expect(409);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0599999999', stars: 5 }).expect(404);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000098', stars: 4, comment: 'Fast' }).expect(201);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000098', stars: 4 }).expect(409);
   assert.equal((await store.get('couriers', 'c1')).ratingAvg, 4);
   assert.equal((await as('c1').get('/api/couriers/c1/ratings').expect(200)).body.length, 1);
   await as('c1').get('/api/couriers/c2/ratings').expect(404);

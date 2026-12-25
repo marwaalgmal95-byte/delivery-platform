@@ -3,6 +3,9 @@ import { wrap, badRequest, forbidden, notFound, conflict, planLimit } from '../e
 import { check } from '../validate.js';
 import { requireRole, newId } from '../auth.js';
 import { config } from '../config.js';
+import { postOrder, courierCash } from '../ledger.js';
+import { rankCouriers, assignOrder } from '../dispatch.js';
+import { newTrackingToken, deliveryCode } from '../tracking.js';
 import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById } from '../constants.js';
 
 const now = () => new Date().toISOString();
@@ -10,11 +13,13 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 
 // Couriers see customer phones only once the order is theirs.
+// They never see the tracking link: it carries the customer's delivery code.
 const forViewer = (order, auth) => {
-  if (auth.role === 'courier' && order.courierId !== auth.courierId) {
-    return { ...order, customerPhone: null, customerPhoneAlt: null };
+  if (auth.role === 'courier') {
+    const { trackingToken, trackingExpiresAt, ...o } = order;
+    return order.courierId === auth.courierId ? o : { ...o, customerPhone: null, customerPhoneAlt: null };
   }
-  return order;
+  return { ...order, trackingPath: `/track/${order.trackingToken || order.id}` };
 };
 
 export async function merchantUsage(store, merchant) {
@@ -94,12 +99,14 @@ export function orderRoutes(store) {
     const t = now();
     const order = {
       id: newId('ord'), merchantId, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
-      address: b.address, location: b.location || null, amount: b.amount, deliveryFee: b.deliveryFee, notes: b.notes,
-      status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null,
+      address: b.address, location: b.location || null, amount: round2(b.amount), deliveryFee: round2(b.deliveryFee), notes: b.notes,
+      status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null, version: 0,
+      trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
+      dispatch: { attempts: 0, rejectedBy: [], escalatedAt: null },
       history: [{ status: S.CREATED, at: t, by: req.auth.role, note: 'Order created' }], createdAt: t, updatedAt: t,
     };
     await store.insert('orders', order);
-    res.status(201).json({ ...order, trackingPath: `/track/${order.id}` });
+    res.status(201).json(forViewer(order, req.auth));
   }));
 
   r.patch('/:id/assign', requireRole('courier', 'admin'), wrap(async (req, res) => {
@@ -110,19 +117,46 @@ export function orderRoutes(store) {
     const courier = await store.get('couriers', courierId);
     if (!courier) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (courier.status !== C.AVAILABLE) throw conflict(`Courier is ${courier.status}, not AVAILABLE`, null, 'COURIER_UNAVAILABLE');
-    const t = now();
-    await store.update('couriers', courierId, { status: C.BUSY, updatedAt: t });
-    const updated = await store.update('orders', order.id, {
-      status: S.ASSIGNED, courierId, updatedAt: t,
-      history: [...order.history, { status: S.ASSIGNED, at: t, by: req.auth.role, note: `Assigned to ${courier.name}` }],
+    const cash = await courierCash(store, courierId);
+    if (cash >= config.maxCashOnHand) {
+      throw conflict('Cash limit reached. Settle with operations before taking new orders.', { cashOnHand: cash, maxCashOnHand: config.maxCashOnHand }, 'CASH_LIMIT_REACHED');
+    }
+    res.json(forViewer(await assignOrder(store, order, courier, req.auth.role), req.auth));
+  }));
+
+  // Who would automatic dispatch pick, and why were the others left out?
+  r.get('/:id/candidates', requireRole('admin'), wrap(async (req, res) => {
+    res.json(await rankCouriers(store, await loadOwned(req)));
+  }));
+
+  // Automatic dispatch: nearest eligible courier. No courier or too many attempts → escalated to operations.
+  r.post('/:id/dispatch', requireRole('merchant', 'admin'), wrap(async (req, res) => {
+    const order = await loadOwned(req);
+    if (order.status !== S.CREATED) throw conflict(`Only CREATED orders can be dispatched (current: ${order.status})`);
+    const d = order.dispatch || { attempts: 0, rejectedBy: [], escalatedAt: null };
+    const { candidates, excluded } = await rankCouriers(store, order);
+    if (d.attempts < config.maxDispatchAttempts) {
+      for (const { courierId } of candidates) {
+        const courier = await store.get('couriers', courierId);
+        try {
+          const done = await assignOrder(store, order, courier, 'system', { ...d, attempts: d.attempts + 1, escalatedAt: null });
+          return res.json(forViewer(done, req.auth));
+        } catch (e) {
+          if (e.code !== 'COURIER_UNAVAILABLE') throw e; // that courier was just taken: try the next one
+        }
+      }
+    }
+    await store.updateWhere('orders', order.id, { status: S.CREATED, version: order.version }, {
+      dispatch: { ...d, escalatedAt: d.escalatedAt || now() }, version: (order.version || 0) + 1, updatedAt: now(),
     });
-    res.json(updated);
+    throw conflict('No courier could be assigned. The order was escalated to operations.', { attempts: d.attempts, excluded }, 'DISPATCH_ESCALATED');
   }));
 
   r.patch('/:id/status', wrap(async (req, res) => {
     const b = check(req.body, {
       status: { type: 'enum', required: true, values: Object.keys(S) },
       note: { type: 'string', max: 300, default: '' },
+      code: { type: 'string', max: 4 },
     });
     const a = req.auth;
     const order = await loadOwned(req);
@@ -132,9 +166,12 @@ export function orderRoutes(store) {
     if (!canTransition(order.status, b.status)) throw conflict(`Cannot move from ${order.status} to ${b.status}`, { allowed: TRANSITIONS[order.status] });
     if (b.status === S.RETURNED && !b.note) throw badRequest('Some fields are invalid', { note: 'a reason is required for a return' });
 
+    if (config.requireDeliveryCode && b.status === S.DELIVERED && a.role === 'courier') await checkDeliveryCode(order, b.code);
+
     const t = now();
     const patch = { status: b.status, updatedAt: t, history: [...order.history, { status: b.status, at: t, by: a.role, note: b.note }] };
     const courier = order.courierId ? await store.get('couriers', order.courierId) : null;
+    let courierPatch = null;
 
     if (b.status === S.DELIVERED && courier) {
       // Fees: merchant commission by plan, platform fee from the courier unless they hold a free-order credit.
@@ -147,22 +184,42 @@ export function orderRoutes(store) {
         merchantCommission: round2((order.amount * plan.commissionPct) / 100), commissionPct: plan.commissionPct,
         courierPlatformFee: courierFee, courierFeeWaived: waived,
       };
-      await store.update('couriers', courier.id, {
+      courierPatch = {
         status: C.AVAILABLE, feeCredits: waived ? courier.feeCredits - 1 : courier.feeCredits || 0,
         earningsFeesPaid: round2((courier.earningsFeesPaid || 0) + courierFee), updatedAt: t,
-      });
+      };
     } else if (b.status === S.RETURNED && courier) {
       // Team rule: the platform covers the courier's loss with fee-free orders.
       patch.returnReason = b.note;
-      await store.update('couriers', courier.id, {
-        status: C.AVAILABLE, feeCredits: (courier.feeCredits || 0) + config.returnCompensationCredits, updatedAt: t,
-      });
+      patch.returnFee = config.returnFee;
+      courierPatch = { status: C.AVAILABLE, feeCredits: (courier.feeCredits || 0) + config.returnCompensationCredits, updatedAt: t };
     } else if ((b.status === S.CANCELLED || b.status === S.CREATED) && courier) {
-      await store.update('couriers', courier.id, { status: C.AVAILABLE, updatedAt: t });
-      if (b.status === S.CREATED) patch.courierId = null;
+      courierPatch = { status: C.AVAILABLE, updatedAt: t };
+      if (b.status === S.CREATED) {
+        patch.courierId = null;
+        const d = order.dispatch || { attempts: 0, rejectedBy: [], escalatedAt: null };
+        patch.dispatch = { ...d, rejectedBy: [...new Set([...d.rejectedBy, courier.id])] }; // automatic dispatch skips them next time
+      }
     }
-    res.json(await store.update('orders', order.id, patch));
+    // The order moves first, and only if nobody changed it since we read it. A double tap stops here,
+    // so credits and money are never counted twice.
+    const updated = await store.updateWhere('orders', order.id, { status: order.status, version: order.version }, { ...patch, version: (order.version || 0) + 1 });
+    if (!updated) throw conflict('This order was just changed. Refresh and try again.', null, 'ORDER_CHANGED');
+    if (courierPatch) await store.update('couriers', courier.id, courierPatch);
+    await postOrder(store, updated);
+    res.json(forViewer(updated, a));
   }));
+
+  // Five wrong codes lock the order for the courier; operations can still close it.
+  async function checkDeliveryCode(order, code) {
+    const tries = order.codeAttempts || 0;
+    if (tries >= 5) throw conflict('Too many wrong codes. Contact operations.', null, 'CODE_LOCKED');
+    if (!code) throw badRequest('Some fields are invalid', { code: "ask the customer for the 4-digit code" });
+    if (code === deliveryCode(order.id)) return;
+    const counted = await store.updateWhere('orders', order.id, { version: order.version }, { codeAttempts: tries + 1, version: (order.version || 0) + 1 });
+    if (!counted) throw conflict('This order was just changed. Refresh and try again.', null, 'ORDER_CHANGED');
+    throw badRequest('Some fields are invalid', { code: `wrong code, ${4 - tries} tries left` });
+  }
 
   return r;
 }
