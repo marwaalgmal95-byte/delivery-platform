@@ -17,3 +17,5 @@ MONGODB_URI=mongodb+srv://<user>:<password>@delivery-cluster.rylsma5.mongodb.net
 ```
 
 Note: Render is not linked to GitHub, so pushes to `main` do not auto-deploy. Trigger a manual deploy from the Render dashboard (or connect GitHub under Render → Account Settings → Git Deployment Credentials).
+
+After each deploy (API first, then web), run **Actions → Live check** on GitHub. It runs the full Postman collection against Render.
