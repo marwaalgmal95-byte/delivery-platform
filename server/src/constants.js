@@ -1,31 +1,62 @@
-// Single source of truth for statuses. Every screen must use these exact strings.
+// Single source of truth for every enum the four apps share.
+// Change these only through the Team Leader and update docs/API.md in the same PR.
+
+export const ROLES = Object.freeze({ ADMIN: 'admin', MERCHANT: 'merchant', COURIER: 'courier' });
+
 export const ORDER_STATUS = Object.freeze({
   CREATED: 'CREATED',
   ASSIGNED: 'ASSIGNED',
   IN_DELIVERY: 'IN_DELIVERY',
-  DELIVERED: 'DELIVERED',
-  CANCELLED: 'CANCELLED',
   DELAYED: 'DELAYED',
+  DELIVERED: 'DELIVERED',
+  RETURNED: 'RETURNED', // delivery failed, goods brought back to the merchant
+  CANCELLED: 'CANCELLED',
 });
 
-export const COURIER_STATUS = Object.freeze({
-  AVAILABLE: 'AVAILABLE',
-  BUSY: 'BUSY',
-  OFFLINE: 'OFFLINE',
-});
+export const COURIER_STATUS = Object.freeze({ AVAILABLE: 'AVAILABLE', BUSY: 'BUSY', OFFLINE: 'OFFLINE' });
 
 // Allowed transitions via PATCH /api/orders/:id/status.
 // CREATED -> ASSIGNED happens only through PATCH /api/orders/:id/assign.
-// ASSIGNED -> CREATED means the courier rejected/released the order.
+// ASSIGNED -> CREATED means the courier released the order.
 export const TRANSITIONS = Object.freeze({
   CREATED: ['CANCELLED'],
   ASSIGNED: ['IN_DELIVERY', 'CREATED', 'CANCELLED'],
-  IN_DELIVERY: ['DELIVERED', 'DELAYED', 'CANCELLED'],
-  DELAYED: ['IN_DELIVERY', 'DELIVERED', 'CANCELLED'],
+  IN_DELIVERY: ['DELIVERED', 'DELAYED', 'RETURNED'],
+  DELAYED: ['IN_DELIVERY', 'DELIVERED', 'RETURNED'],
   DELIVERED: [],
+  RETURNED: [],
   CANCELLED: [],
 });
 
-export function canTransition(from, to) {
-  return (TRANSITIONS[from] || []).includes(to);
-}
+export const canTransition = (from, to) => (TRANSITIONS[from] || []).includes(to);
+
+// Who may move an order into a given status.
+export const STATUS_ACTORS = Object.freeze({
+  CREATED: ['courier', 'admin'],
+  IN_DELIVERY: ['courier', 'admin'],
+  DELAYED: ['courier', 'admin'],
+  DELIVERED: ['courier', 'admin'],
+  RETURNED: ['courier', 'admin'],
+  CANCELLED: ['merchant', 'admin'],
+});
+
+// SaaS plans. Prices are monthly, in CURRENCY (config). Payment is simulated.
+export const PLANS = Object.freeze([
+  { id: 'STARTER', name: 'Starter', audience: 'merchant', price: 0, monthlyOrderLimit: 50, commissionPct: 5, features: ['50 orders / month', 'Live tracking link', 'Email support'] },
+  { id: 'GROWTH', name: 'Growth', audience: 'merchant', price: 299, monthlyOrderLimit: 500, commissionPct: 3, features: ['500 orders / month', 'Priority couriers', 'Reports'] },
+  { id: 'BUSINESS', name: 'Business', audience: 'merchant', price: 799, monthlyOrderLimit: null, commissionPct: 2, features: ['Unlimited orders', 'Priority couriers', 'Dedicated support'] },
+  { id: 'FLEET', name: 'Fleet (couriers as a service)', audience: 'company', price: 1500, pricePer: 'dedicated courier', monthlyOrderLimit: null, commissionPct: 0, features: ['Dedicated couriers for your company', 'Monthly contract', 'Ops dashboard access'] },
+]);
+export const planById = (id) => PLANS.find((p) => p.id === id);
+
+export const VEHICLE_TYPES = Object.freeze(['bicycle', 'motorcycle', 'car', 'quarter_truck', 'half_truck']);
+// Base price + per-km estimate for on-demand vehicle requests.
+export const VEHICLE_PRICING = Object.freeze({
+  motorcycle: { base: 30, perKm: 4 }, car: { base: 60, perKm: 6 },
+  quarter_truck: { base: 150, perKm: 10 }, half_truck: { base: 250, perKm: 14 },
+});
+
+export const APPLICATION_STATUS = Object.freeze(['PENDING', 'APPROVED', 'REJECTED']);
+export const VEHICLE_REQUEST_STATUS = Object.freeze(['OPEN', 'ASSIGNED', 'COMPLETED', 'CANCELLED']);
+export const COMPLAINT_STATUS = Object.freeze(['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED']);
+export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER']);

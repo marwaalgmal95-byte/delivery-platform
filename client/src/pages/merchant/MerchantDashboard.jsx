@@ -4,13 +4,13 @@ import { useOrders } from '../../shared/useOrders.js';
 import StatusBadge from '../../shared/StatusBadge.jsx';
 
 export default function MerchantDashboard() {
-  const merchantId = 'm1'; // demo merchant until auth exists
+  const merchantId = undefined; // the API scopes orders to the signed-in merchant
   const { orders, loading, error, refresh } = useOrders({ merchantId });
 
   return (
     <section>
       <h1>Merchant Dashboard</h1>
-      <p className="hint">TODO: Create-order form (customerName, customerPhone, address, amount, location).</p>
+      <p className="hint">TODO: Create-order form (customerName, customerPhone, customerPhoneAlt, address, amount, location).</p>
       <button onClick={refresh}>Refresh</button>
       {loading && <p>Loading…</p>}
       {error && <p className="error">{error}</p>}

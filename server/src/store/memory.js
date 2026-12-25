@@ -1,50 +1,42 @@
-// In-memory store: lets every member run the API without a database.
-import * as seed from '../seed-data.js';
-
-const clone = (x) => structuredClone(x);
+// In-memory store: same interface as the Mongo store, used for local dev and tests.
+const clone = (x) => (x == null ? x : structuredClone(x));
+const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => v === undefined || doc[k] === v);
 
 export function createMemoryStore() {
-  let merchants, couriers, orders;
-
-  function reset() {
-    const now = new Date().toISOString();
-    merchants = clone(seed.merchants);
-    couriers = clone(seed.couriers).map((c) => ({ ...c, updatedAt: now }));
-    orders = clone(seed.orders).map((o) => ({
-      ...o, status: 'CREATED', courierId: null,
-      history: [{ status: 'CREATED', at: now, note: 'Seeded' }],
-      createdAt: now, updatedAt: now,
-    }));
-  }
-  reset();
-
-  const match = (item, filter) =>
-    Object.entries(filter).every(([k, v]) => v === undefined || item[k] === v);
-
+  let db = {};
+  const col = (name) => (db[name] ||= []);
   return {
     kind: 'memory',
     async connect() {},
-    async reset() { reset(); },
-    async listOrders(filter = {}) {
-      return clone(orders.filter((o) => match(o, filter)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    async close() {},
+    async reset() { db = {}; },
+    async list(name, filter = {}, { sortBy = 'updatedAt', desc = true } = {}) {
+      const rows = col(name).filter((d) => matches(d, filter));
+      rows.sort((a, b) => String(a[sortBy] ?? '').localeCompare(String(b[sortBy] ?? '')) * (desc ? -1 : 1));
+      return clone(rows);
     },
-    async getOrder(id) { const o = orders.find((x) => x.id === id); return o ? clone(o) : null; },
-    async createOrder(order) { orders.push(clone(order)); return clone(order); },
-    async updateOrder(id, patch) {
-      const i = orders.findIndex((x) => x.id === id);
+    async count(name, filter = {}) { return col(name).filter((d) => matches(d, filter)).length; },
+    async get(name, id) { return clone(col(name).find((d) => d.id === id) || null); },
+    async findOne(name, filter) { return clone(col(name).find((d) => matches(d, filter)) || null); },
+    async insert(name, doc) {
+      if (col(name).some((d) => d.id === doc.id)) throw Object.assign(new Error(`duplicate id ${doc.id} in ${name}`), { code: 11000 });
+      col(name).push(clone(doc));
+      return clone(doc);
+    },
+    // Atomic compare-and-set: applies the patch only if the record still matches `expected`, else returns null.
+    async updateWhere(name, id, expected, patch) {
+      const rows = col(name);
+      const i = rows.findIndex((d) => d.id === id && matches(d, expected));
       if (i < 0) return null;
-      orders[i] = { ...orders[i], ...clone(patch) };
-      return clone(orders[i]);
+      rows[i] = { ...rows[i], ...clone(patch) };
+      return clone(rows[i]);
     },
-    async listCouriers(filter = {}) { return clone(couriers.filter((c) => match(c, filter))); },
-    async getCourier(id) { const c = couriers.find((x) => x.id === id); return c ? clone(c) : null; },
-    async updateCourier(id, patch) {
-      const i = couriers.findIndex((x) => x.id === id);
+    async update(name, id, patch) {
+      const rows = col(name);
+      const i = rows.findIndex((d) => d.id === id);
       if (i < 0) return null;
-      couriers[i] = { ...couriers[i], ...clone(patch) };
-      return clone(couriers[i]);
+      rows[i] = { ...rows[i], ...clone(patch) };
+      return clone(rows[i]);
     },
-    async listMerchants() { return clone(merchants); },
-    async getMerchant(id) { const m = merchants.find((x) => x.id === id); return m ? clone(m) : null; },
   };
 }

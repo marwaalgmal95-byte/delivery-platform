@@ -1,73 +1,153 @@
-# API Contract (v1) — the single source of truth
+# API Contract v2 (SaaS) — the single source of truth
 
-Base URL (dev): `http://localhost:4000/api` — the React app calls `/api/...` (proxied by Vite).
-Use `client/src/shared/api.js`; do not invent new field names. Changes to this file go through the Team Leader.
+Base URL (dev): `http://localhost:4000/api` · the React app calls `/api/...` (Vite proxy).
+Always go through `client/src/shared/api.js`. Changes to this file go through the Team Leader.
 
-## Order statuses
+## What changed from v1
+| Area | v1 | v2 |
+|---|---|---|
+| Access | open API | **JWT sign-in**; every merchant only sees its own data (multi-tenant) |
+| Orders | 1 customer phone | **2 phones** (`customerPhone`, `customerPhoneAlt`), new status **RETURNED**, fees on delivery |
+| Business | — | **plans** (Starter / Growth / Business / Fleet), monthly order limits, simulated checkout |
+| New features | — | courier sign-up, vehicle requests, complaints, courier ratings |
+| Tracking | `GET /orders/:id` | public **`GET /track/:token`** (no phone numbers) |
+
+## Auth
+Send `Authorization: Bearer <token>` (api.js does it for you). Tokens last 7 days.
+
+| Method | Path | Body | Who |
+|---|---|---|---|
+| POST | `/auth/register` | `{ businessName, name, email, password(≥8), phone, address? }` → new merchant on a 14-day Starter trial | public |
+| POST | `/auth/login` | `{ email, password }` → `{ token, user }` | public |
+| GET | `/auth/me` | → `{ user, merchant?, courier? }` | signed in |
+
+Demo accounts (password `Demo@1234`): `admin@demo.local`, `merchant1@demo.local` (Growth, accepted return policy), `merchant2@demo.local` (Starter trial), `courier1@demo.local` (motorcycle), `courier2@demo.local` (car), `courier3@demo.local` (quarter truck, offline).
+
+Roles: `admin` (operations) · `merchant` (one tenant) · `courier`. Customers never sign in.
+
+## Order lifecycle
 ```
 CREATED → ASSIGNED → IN_DELIVERY → DELIVERED
-                 ↘ CANCELLED / DELAYED when needed
+   │          │           ├→ DELAYED → IN_DELIVERY / DELIVERED / RETURNED
+   │          │           └→ RETURNED   (delivery failed, goods back to the merchant — note required)
+   └→ CANCELLED   ASSIGNED → CREATED (courier releases) · ASSIGNED → CANCELLED
 ```
-| From | Allowed next (via `PATCH /status`) |
+| To status | Who can set it |
 |---|---|
-| CREATED | CANCELLED (→ ASSIGNED only via `/assign`) |
-| ASSIGNED | IN_DELIVERY, CREATED (courier rejects), CANCELLED |
-| IN_DELIVERY | DELIVERED, DELAYED, CANCELLED |
-| DELAYED | IN_DELIVERY, DELIVERED, CANCELLED |
-| DELIVERED / CANCELLED | — (final) |
+| ASSIGNED | courier (takes it for themself) or admin — only via `/assign` |
+| IN_DELIVERY, DELAYED, DELIVERED, RETURNED, CREATED | the assigned courier, or admin |
+| CANCELLED | the order's merchant, or admin |
 
-Courier statuses: `AVAILABLE`, `BUSY`, `OFFLINE`. Assigning makes the courier `BUSY`; DELIVERED / CANCELLED / reject makes them `AVAILABLE` again.
+Anything else → `409 INVALID_TRANSITION` with `details.allowed`.
 
-## Data shapes
-```jsonc
-// Order
-{
-  "id": "ord-1001",
-  "merchantId": "m1",
-  "customerName": "Sara Mohammed",
-  "customerPhone": "0540000001",
-  "address": "Al Malqa, Riyadh",
-  "location": { "lat": 24.8012, "lng": 46.6201 },   // optional
-  "amount": 85,
-  "notes": "",
-  "status": "CREATED",
-  "courierId": null,
-  "history": [{ "status": "CREATED", "at": "2026-12-18T16:00:00.000Z", "note": "Order created" }],
-  "createdAt": "ISO date",
-  "updatedAt": "ISO date"
-}
-// Courier
-{ "id": "c1", "name": "Ahmed Ali", "phone": "0550000001", "status": "AVAILABLE", "location": { "lat": 24.70, "lng": 46.68 }, "updatedAt": "ISO date" }
-// Merchant
-{ "id": "m1", "name": "Al Noor Restaurant", "phone": "0500000001", "address": "Olaya St, Riyadh", "location": { "lat": 24.69, "lng": 46.68 } }
-```
+| From → to | Condition | Money |
+|---|---|---|
+| CREATED → ASSIGNED | courier AVAILABLE and below the cash limit; the first one wins | — |
+| CREATED / ASSIGNED → CANCELLED | before the courier leaves with the goods | none |
+| ASSIGNED → CREATED | courier releases; automatic dispatch skips them for this order | none |
+| ASSIGNED → IN_DELIVERY | goods picked up from the merchant | — |
+| IN_DELIVERY / DELAYED → DELIVERED | 4-digit customer code when `requireDeliveryCode` is on (off by default) | one ledger entry |
+| IN_DELIVERY / DELAYED → RETURNED | reason required; goods go back to the merchant | `returnFee` on the merchant (default 0) |
 
-## Endpoints
-| Method | Path | Body | Used by |
+Every change checks that nobody changed the order first. If someone did: `409 ORDER_CHANGED` (or `ORDER_TAKEN` on accept) → refresh. The courier who loses an accept race may also get `404`, because the order left their list.
+
+## Automatic dispatch
+`POST /orders/:id/dispatch` (merchant, admin) gives the order to the **nearest** courier (Haversine from the merchant's location). Left out: not AVAILABLE, location older than 120 s, at the cash limit, or released this order before. After 5 attempts, or when nobody fits → `409 DISPATCH_ESCALATED`, and the order counts in `stats.escalatedOrders`. Couriers can still accept it by hand.
+`GET /orders/:id/candidates` (admin) → `{ candidates: [{ courierId, name, distanceKm }], excluded: [{ courierId, reason }] }`.
+
+## Money ledger
+Append-only: no edit, no delete. Amounts in `lines` are whole minor units (piastres) and add up to 0. The entry `id` is the idempotency key. Mistakes are fixed with a reversal.
+
+| Method | Path | Body | Who |
 |---|---|---|---|
-| GET | `/health` | — | all |
-| GET | `/stats` | — | Operations |
-| GET | `/meta/statuses` | — | all |
-| GET | `/orders?status=&merchantId=&courierId=` | — | all (newest update first) |
-| GET | `/orders/:id` | — | Customer |
-| POST | `/orders` | `{ merchantId, customerName, customerPhone, address, amount, location?, notes? }` | Merchant |
-| PATCH | `/orders/:id/assign` | `{ courierId }` | Courier |
-| PATCH | `/orders/:id/status` | `{ status, note? }` | Courier, Operations |
-| GET | `/couriers?status=` | — | Operations |
-| GET | `/couriers/:id` | — | Courier |
-| PATCH | `/couriers/:id/location` | `{ location: { lat, lng } }` | Courier |
-| PATCH | `/couriers/:id/status` | `{ status }` | Courier |
-| GET | `/merchants` | — | Merchant |
+| GET | `/ledger?orderId=&courierId=&merchantId=&type=` | | admin |
+| GET | `/ledger/summary` | → `accounts`, `cashByCourier`, `balanced` | admin |
+| POST | `/ledger/:id/reverse` | `{ reason }` (URL-encode the id) | admin |
+| POST | `/ledger/reconcile` | posts entries missing after a crash; safe to repeat | admin |
+| POST | `/couriers/:id/settlements` | `{ receivedAmount, note }` — always settles all the cash; `note` required on a shortage or surplus | admin |
+| GET | `/merchants/me/balance` | → `{ due, currency }` what the platform owes the merchant | merchant |
+
+A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` on accept until settled. `GET /couriers/me` returns `cashOnHand` and `maxCashOnHand`.
+
+## Fees and returns (team rules)
+- Customer pays `deliveryFee` (default 25 `CURRENCY`).
+- On **DELIVERED** the order gets `fees = { merchantCommission (plan %), courierPlatformFee (5), courierFeeWaived, … }`.
+- On **RETURNED** the platform covers the courier: **+3 fee-free orders** (`courier.feeCredits`). The next deliveries charge 0 until credits run out.
+- Merchants who switch on `returnPolicyAccepted` (they take back undelivered goods) get **priority**: their orders appear first in couriers' available list (`priority: true`).
+- Couriers see customer phones only after the order is assigned to them.
+
+## Orders
+| Method | Path | Body / query | Who |
+|---|---|---|---|
+| GET | `/orders` | merchant: own orders `?status=` · courier: `?scope=available` (default) or `?scope=mine` · admin: all `?status=&merchantId=&courierId=` | signed in |
+| GET | `/orders/:id` | | owner / assigned courier / admin |
+| POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, deliveryFee?, notes? }` (admin adds `merchantId`) | merchant, admin |
+| PATCH | `/orders/:id/assign` | courier: no body · admin: `{ courierId }` | courier, admin |
+| PATCH | `/orders/:id/status` | `{ status, note? }` — `note` required for RETURNED | see table above |
+
+`POST /orders` returns `402 PLAN_LIMIT_REACHED` when the monthly limit is used up, the trial expired, or the plan was cancelled.
+
+## SaaS: plans and the merchant account
+| Method | Path | Body | Who |
+|---|---|---|---|
+| GET | `/plans` | → `[{ id, name, price, monthlyOrderLimit, commissionPct, features }]` | public |
+| GET | `/merchants/me` | → merchant + `subscription` + `usage { ordersThisMonth, monthlyOrderLimit }` | merchant |
+| PATCH | `/merchants/me` | `{ name?, phone?, address?, location?, returnPolicyAccepted? }` | merchant |
+| POST | `/merchants/me/subscription` | `{ planId, dedicatedCouriers? }` (Fleet needs 1–50) — simulated payment | merchant |
+| POST | `/merchants/me/subscription/cancel` | | merchant |
+| GET | `/merchants` | all tenants with usage | admin |
+
+| Plan | Price / month | Orders / month | Commission |
+|---|---|---|---|
+| STARTER | 0 (14-day trial) | 50 | 5% |
+| GROWTH | 299 | 500 | 3% |
+| BUSINESS | 799 | unlimited | 2% |
+| FLEET (couriers as a service, for companies) | 1500 × dedicated couriers | unlimited | 0% |
+
+## Couriers
+| Method | Path | Body | Who |
+|---|---|---|---|
+| GET | `/couriers/me` | → incl. `feeCredits`, `ratingAvg`, `ratingCount`, `vehicleType` | courier |
+| PATCH | `/couriers/me/location` | `{ location: { lat, lng } }` | courier |
+| PATCH | `/couriers/me/status` | `{ status: AVAILABLE \| OFFLINE }` (not while BUSY) | courier |
+| GET | `/couriers/:id/ratings` | | that courier, admin |
+| GET | `/couriers?status=` · `/couriers/:id` | | admin |
+
+## Public pages
+| Method | Path | Body | Page |
+|---|---|---|---|
+| GET | `/track/:token` | the secret link from `order.trackingPath` (not the order id; demo orders `ord-1001`, `ord-1002` keep short links; expires after 30 days) → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
+| POST | `/track/:token/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
+| POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, city, vehicleType, experienceYears? }` | Join as a courier |
+| GET | `/vehicle-requests/pricing` | → base + per-km by vehicle | Request a vehicle |
+| POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone }` → `estimatedPrice` | Request a vehicle |
+| POST | `/complaints` | `{ category, message, orderId?, againstRole?, contactName?, contactPhone (required when not signed in) }` | Complaints (customer, merchant, courier) |
+
+`vehicleType`: `bicycle · motorcycle · car · quarter_truck · half_truck` (vehicle requests: motorcycle and up).
+Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM · OTHER`.
+
+## Operations (admin)
+| Method | Path | Body |
+|---|---|---|
+| GET | `/stats` | → ordersByStatus, couriersByStatus, merchants by plan, **mrr**, openComplaints, pendingApplications, openVehicleRequests |
+| GET / PATCH | `/courier-applications` · `/:id` | `{ status: APPROVED \| REJECTED, note? }` — approving creates the courier account |
+| GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution }` (resolution required to close) |
+| GET | `/vehicle-requests?status=` | couriers see OPEN ones for their vehicle + their own |
+| PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
+| GET | `/meta` | all enums, transitions, fees, currency (public) |
+
+## Dates and currency
+The API stores and returns UTC. Show dates and money with `client/src/shared/format.js` (Africa/Cairo, EGP).
 
 ## Errors
-All errors return `{ "error": { "code", "message", "details?" } }`.
+`{ "error": { "code", "message", "details?" } }` — `details` maps field → message for forms.
 
-| HTTP | code | When |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` / `BAD_JSON` | missing/invalid fields, unknown status/merchant/courier |
-| 404 | `NOT_FOUND` | order/courier/route not found |
-| 409 | `INVALID_TRANSITION` | status change not allowed, courier not AVAILABLE |
-| 500 | `INTERNAL` | unexpected |
-
-## Demo data
-Merchants `m1`, `m2` · Couriers `c1`, `c2` (AVAILABLE), `c3` (OFFLINE) · Orders `ord-1001`, `ord-1002` (CREATED).
+| HTTP | code |
+|---|---|
+| 400 | `VALIDATION_ERROR`, `BAD_JSON` |
+| 401 | `UNAUTHORIZED` (sign in / session expired — api.js clears the token) |
+| 402 | `PLAN_LIMIT_REACHED` |
+| 403 | `FORBIDDEN` (wrong role) |
+| 404 | `NOT_FOUND` (also for other tenants' data) |
+| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
+| 500 | `INTERNAL` |
