@@ -62,6 +62,8 @@ export const api = {
   assignOrder: (id, courierId) => patch(`/orders/${id}/assign`, { courierId }), // admin
   updateStatus: (id, status, note, code) => patch(`/orders/${id}/status`, { status, note, code }), // RETURNED needs a note; code only if meta.requireDeliveryCode
   dispatchOrder: (id) => post(`/orders/${id}/dispatch`), // merchant / admin: nearest courier
+  confirmOrder: (id) => patch(`/orders/${id}/confirm`), // courier says yes to an automatic offer before order.dispatch.respondBy
+  quoteOrder: (location) => post('/orders/quote', { location }), // merchant: { deliveryFee, distanceKm, currency }
   dispatchCandidates: (id) => request(`/orders/${id}/candidates`), // admin
 
   // merchant account & SaaS plan

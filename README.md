@@ -46,7 +46,7 @@ Run API tests: `npm test`
 ```
 server/   Express API  (src/app.js routes · src/constants.js statuses · src/store memory|mongo · test/)
 client/   React app    (src/shared/api.js ← use this · src/pages/<part>/ ← your folder)
-docs/     API.md (contract) · SCOPE.md (Core vs Phase 2) · ISSUES.md (tasks per member)
+docs/     API.md (contract) · SCOPE.md (Core vs Phase 2) · Design_System.md (colors, type, components) · ISSUES.md (tasks per member)
 postman/  Collection + environment — import into Postman
 ```
 

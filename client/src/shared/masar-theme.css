@@ -1,0 +1,128 @@
+/* OWNER: Team Leader — «مسار» design system. Loaded after bootstrap.rtl.min.css.
+   Use these variables and classes in every page; do not write colors in pages. Guide: docs/Design_System.md */
+:root {
+  --masar-font: 'Cairo', sans-serif;
+
+  --masar-navy: #1E2530;
+  --masar-primary: #2596BE;
+  --masar-primary-hover: #1D7A9C;
+
+  /* light: merchant, courier, customer */
+  --masar-light-bg: #F4F6F9;
+  --masar-white: #FFFFFF;
+  --masar-light-border: #E2E8F0;
+  /* dark: operations room */
+  --masar-dark-bg: #13171F;
+  --masar-dark-card: #1B202B;
+  --masar-dark-border: #2D3748;
+
+  /* order status */
+  --status-success: #10B981;  --status-success-soft: #D1FAE5;
+  --status-warning: #F59E0B;  --status-warning-soft: #FEF3C7;
+  --status-danger: #EF4444;   --status-danger-soft: #FEE2E2;
+  --status-info: #2596BE;     --status-info-soft: #E0F2FE;
+  --status-purple: #8B5CF6;   --status-purple-soft: #EDE9FE;
+
+  --masar-radius-card: 12px;
+  --masar-radius-btn: 8px;
+  --masar-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+/* These switch by themselves when an ancestor has data-bs-theme="dark" */
+:root, [data-bs-theme='light'] {
+  --masar-bg: var(--masar-light-bg);
+  --masar-card: var(--masar-white);
+  --masar-border: var(--masar-light-border);
+  --masar-text-main: #1E293B;
+  --masar-text-muted: #64748B;
+}
+[data-bs-theme='dark'] {
+  --masar-bg: var(--masar-dark-bg);
+  --masar-card: var(--masar-dark-card);
+  --masar-border: var(--masar-dark-border);
+  --masar-text-main: #F8FAFC;
+  --masar-text-muted: #94A3B8;
+}
+:root, [data-bs-theme] {
+  --bs-body-font-family: var(--masar-font);
+  --bs-body-font-size: 14px;
+  --bs-body-bg: var(--masar-bg);
+  --bs-body-color: var(--masar-text-main);
+  --bs-secondary-color: var(--masar-text-muted);
+  --bs-border-color: var(--masar-border);
+  --bs-primary: var(--masar-primary);
+  --bs-primary-rgb: 37, 150, 190;
+}
+
+body { direction: rtl; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Type */
+h1, .masar-title { font-size: 24px; font-weight: 700; }
+h2, .masar-section { font-size: 18px; font-weight: 600; }
+h3 { font-size: 16px; font-weight: 600; }
+.masar-kpi { font-size: 28px; font-weight: 800; line-height: 1.3; }
+.masar-meta { font-size: 12px; font-weight: 500; color: var(--masar-text-muted); }
+
+/* Card and buttons */
+.card, .card-masar {
+  --bs-card-bg: var(--masar-card);
+  background: var(--masar-card);
+  border: 1px solid var(--masar-border);
+  border-radius: var(--masar-radius-card);
+  box-shadow: var(--masar-shadow);
+}
+.btn { --bs-btn-border-radius: var(--masar-radius-btn); --bs-btn-font-weight: 600; }
+.btn-masar-primary, .btn-masar-primary:disabled { background-color: var(--masar-primary); color: #fff; }
+.btn-masar-primary:hover, .btn-masar-primary:active { background-color: var(--masar-primary-hover) !important; color: #fff !important; }
+.btn-masar-outline { border: 1px solid var(--masar-border); color: var(--masar-text-main); background: transparent; }
+.btn-masar-outline:hover { border-color: var(--masar-primary); color: var(--masar-text-main); }
+/* Courier app: thumb-sized */
+.btn-touch { min-height: 48px; font-size: 16px; }
+:focus-visible { outline: 3px solid var(--masar-primary); outline-offset: 2px; }
+
+/* Table */
+.table { --bs-table-bg: transparent; vertical-align: middle; }
+.table th { font-weight: 600; color: var(--masar-text-muted); }
+
+/* Status badge: soft background, dark text of the same hue, a dot in the full color */
+.badge-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.badge-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+
+/* Map markers */
+.masar-marker { width: 16px; height: 16px; border-radius: 50%; background: var(--dot); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.masar-marker.pulse::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--dot); animation: masar-pulse 1.8s ease-out infinite; }
+@keyframes masar-pulse { from { transform: scale(1); opacity: .6; } to { transform: scale(3); opacity: 0; } }
+.masar-map { border-radius: var(--masar-radius-card); overflow: hidden; border: 1px solid var(--masar-border); z-index: 0; }
+.masar-map .leaflet-container { font-family: var(--masar-font); background: var(--masar-bg); }
+@media (prefers-reduced-motion: reduce) { .masar-marker.pulse::after { animation: none; opacity: 0; } }
+
+/* App frame */
+.masar-app { min-height: 100vh; display: flex; background: var(--masar-bg); color: var(--masar-text-main); }
+.masar-side { width: 232px; flex: none; background: var(--masar-navy); color: #F8FAFC; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+.masar-top { background: var(--masar-navy); color: #F8FAFC; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.masar-brand { font-size: 24px; font-weight: 800; color: #fff; text-decoration: none; padding: 0 10px; }
+.masar-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--masar-radius-btn); color: #CBD5E1; text-decoration: none; font-weight: 500; font-size: 15px; white-space: nowrap; }
+.masar-link:hover { color: #fff; }
+.masar-link.active { background: var(--masar-primary-hover); color: #fff; }
+.masar-user { margin-top: auto; padding: 12px; color: #CBD5E1; }
+.masar-user .btn, .masar-top .btn { color: #F8FAFC; border-color: #475569; }
+.masar-main { flex: 1; min-width: 0; padding: 24px; }
+.masar-main.narrow { max-width: 560px; width: 100%; margin-inline: auto; padding: 16px; }
+@media (max-width: 991px) {
+  .masar-app.with-side { flex-direction: column; }
+  .masar-side { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; }
+  .masar-user { margin: 0; margin-inline-start: auto; padding: 0; display: flex; align-items: center; gap: 10px; }
+  .masar-side .masar-links { order: 3; width: 100%; display: flex; overflow-x: auto; }
+  .masar-main { padding: 16px; }
+}
+
+/* Used by the starter pages until each member replaces them */
+.error { color: var(--status-danger); }
+.hint { color: var(--masar-text-muted); }
+.stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.cards .card { padding: 12px; display: grid; gap: 6px; }
+.map-placeholder { margin-top: 16px; height: 240px; border: 2px dashed var(--masar-border); border-radius: 12px; display: grid; place-items: center; color: var(--masar-text-muted); }
