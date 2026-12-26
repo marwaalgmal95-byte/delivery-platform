@@ -4,7 +4,7 @@ import { check } from '../validate.js';
 import { requireRole, newId } from '../auth.js';
 import { config } from '../config.js';
 import { postOrder, courierCash } from '../ledger.js';
-import { rankCouriers, assignOrder } from '../dispatch.js';
+import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispatch.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
 import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById } from '../constants.js';
 
@@ -66,6 +66,12 @@ export function orderRoutes(store) {
     res.json(rows.map((o) => forViewer(o, a)));
   }));
 
+  // Delivery fee for a point on the map, shown read-only before the merchant sends the order.
+  r.post('/quote', requireRole('merchant'), wrap(async (req, res) => {
+    const { location } = check(req.body, { location: { type: 'location', required: true } });
+    res.json({ currency: config.currency, ...quoteDelivery(await store.get('merchants', req.auth.merchantId), location) });
+  }));
+
   r.get('/:id', wrap(async (req, res) => {
     res.json(forViewer(await loadOwned(req), req.auth));
   }));
@@ -79,7 +85,7 @@ export function orderRoutes(store) {
       address: { type: 'string', required: true, max: 200 },
       location: { type: 'location' },
       amount: { type: 'number', required: true, min: 0 },
-      deliveryFee: { type: 'number', min: 0, default: config.defaultDeliveryFee },
+      deliveryFee: { type: 'number', min: 0 },
       notes: { type: 'string', max: 300, default: '' },
     });
     if (b.customerPhone === b.customerPhoneAlt) throw badRequest('Some fields are invalid', { customerPhoneAlt: 'must be different from customerPhone' });
@@ -96,10 +102,12 @@ export function orderRoutes(store) {
       throw planLimit(`Your ${usage.planId} plan allows ${usage.monthlyOrderLimit} orders a month. Upgrade to continue.`, usage);
     }
 
+    // The server sets the fee. Only operations can override it.
+    const deliveryFee = req.auth.role === 'admin' && b.deliveryFee !== undefined ? round2(b.deliveryFee) : quoteDelivery(merchant, b.location).deliveryFee;
     const t = now();
     const order = {
       id: newId('ord'), merchantId, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
-      address: b.address, location: b.location || null, amount: round2(b.amount), deliveryFee: round2(b.deliveryFee), notes: b.notes,
+      address: b.address, location: b.location || null, amount: round2(b.amount), deliveryFee, notes: b.notes,
       status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null, version: 0,
       trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
       dispatch: { attempts: 0, rejectedBy: [], escalatedAt: null },
@@ -133,23 +141,20 @@ export function orderRoutes(store) {
   r.post('/:id/dispatch', requireRole('merchant', 'admin'), wrap(async (req, res) => {
     const order = await loadOwned(req);
     if (order.status !== S.CREATED) throw conflict(`Only CREATED orders can be dispatched (current: ${order.status})`);
-    const d = order.dispatch || { attempts: 0, rejectedBy: [], escalatedAt: null };
-    const { candidates, excluded } = await rankCouriers(store, order);
-    if (d.attempts < config.maxDispatchAttempts) {
-      for (const { courierId } of candidates) {
-        const courier = await store.get('couriers', courierId);
-        try {
-          const done = await assignOrder(store, order, courier, 'system', { ...d, attempts: d.attempts + 1, escalatedAt: null });
-          return res.json(forViewer(done, req.auth));
-        } catch (e) {
-          if (e.code !== 'COURIER_UNAVAILABLE') throw e; // that courier was just taken: try the next one
-        }
-      }
-    }
-    await store.updateWhere('orders', order.id, { status: S.CREATED, version: order.version }, {
-      dispatch: { ...d, escalatedAt: d.escalatedAt || now() }, version: (order.version || 0) + 1, updatedAt: now(),
+    const { order: done, excluded } = await autoDispatch(store, order);
+    if (!done) throw conflict('No courier could be assigned. The order was escalated to operations.', { attempts: order.dispatch?.attempts || 0, excluded }, 'DISPATCH_ESCALATED');
+    res.json(forViewer(done, req.auth));
+  }));
+
+  // The courier says yes to an automatically dispatched order before `dispatch.respondBy`.
+  r.patch('/:id/confirm', requireRole('courier'), wrap(async (req, res) => {
+    const order = await loadOwned(req);
+    if (order.status !== S.ASSIGNED || order.courierId !== req.auth.courierId) throw conflict('This order is no longer waiting for you', null, 'OFFER_EXPIRED');
+    const done = await store.updateWhere('orders', order.id, { status: S.ASSIGNED, courierId: order.courierId, version: order.version }, {
+      dispatch: { ...order.dispatch, respondBy: null }, version: (order.version || 0) + 1, updatedAt: now(),
     });
-    throw conflict('No courier could be assigned. The order was escalated to operations.', { attempts: d.attempts, excluded }, 'DISPATCH_ESCALATED');
+    if (!done) throw conflict('This order is no longer waiting for you', null, 'OFFER_EXPIRED');
+    res.json(forViewer(done, req.auth));
   }));
 
   r.patch('/:id/status', wrap(async (req, res) => {
@@ -198,7 +203,7 @@ export function orderRoutes(store) {
       if (b.status === S.CREATED) {
         patch.courierId = null;
         const d = order.dispatch || { attempts: 0, rejectedBy: [], escalatedAt: null };
-        patch.dispatch = { ...d, rejectedBy: [...new Set([...d.rejectedBy, courier.id])] }; // automatic dispatch skips them next time
+        patch.dispatch = { ...d, respondBy: null, rejectedBy: [...new Set([...d.rejectedBy, courier.id])] }; // automatic dispatch skips them next time
       }
     }
     // The order moves first, and only if nobody changed it since we read it. A double tap stops here,

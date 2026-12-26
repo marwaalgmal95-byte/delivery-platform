@@ -53,6 +53,7 @@ Every change checks that nobody changed the order first. If someone did: `409 OR
 
 ## Automatic dispatch
 `POST /orders/:id/dispatch` (merchant, admin) gives the order to the **nearest** courier (Haversine from the merchant's location). Left out: not AVAILABLE, location older than 120 s, at the cash limit, or released this order before. After 5 attempts, or when nobody fits → `409 DISPATCH_ESCALATED`, and the order counts in `stats.escalatedOrders`. Couriers can still accept it by hand.
+The chosen courier has 60 s to answer: `order.dispatch.respondBy` is the deadline for the countdown bar, and `PATCH /orders/:id/confirm` (courier) accepts. No answer → the order goes to the next courier, and the first one is skipped. Too late → `409 OFFER_EXPIRED` or `404`. Orders a courier takes by hand have no deadline (`respondBy` is null).
 `GET /orders/:id/candidates` (admin) → `{ candidates: [{ courierId, name, distanceKm }], excluded: [{ courierId, reason }] }`.
 
 ## Money ledger
@@ -70,7 +71,7 @@ Append-only: no edit, no delete. Amounts in `lines` are whole minor units (piast
 A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` on accept until settled. `GET /couriers/me` returns `cashOnHand` and `maxCashOnHand`.
 
 ## Fees and returns (team rules)
-- Customer pays `deliveryFee` (default 25 `CURRENCY`).
+- Customer pays `deliveryFee`. The server sets it: 25 for the first 5 km from the merchant (straight line), then 3 for each started km. Without a map point it is 25. Merchants preview it with `POST /orders/quote { location }` → `{ deliveryFee, distanceKm, currency }`; only an admin can override it.
 - On **DELIVERED** the order gets `fees = { merchantCommission (plan %), courierPlatformFee (5), courierFeeWaived, … }`.
 - On **RETURNED** the platform covers the courier: **+3 fee-free orders** (`courier.feeCredits`). The next deliveries charge 0 until credits run out.
 - Merchants who switch on `returnPolicyAccepted` (they take back undelivered goods) get **priority**: their orders appear first in couriers' available list (`priority: true`).
@@ -81,7 +82,7 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 |---|---|---|---|
 | GET | `/orders` | merchant: own orders `?status=` · courier: `?scope=available` (default) or `?scope=mine` · admin: all `?status=&merchantId=&courierId=` | signed in |
 | GET | `/orders/:id` | | owner / assigned courier / admin |
-| POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, deliveryFee?, notes? }` (admin adds `merchantId`) | merchant, admin |
+| POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, notes? }` (admin adds `merchantId`, `deliveryFee?`) | merchant, admin |
 | PATCH | `/orders/:id/assign` | courier: no body · admin: `{ courierId }` | courier, admin |
 | PATCH | `/orders/:id/status` | `{ status, note? }` — `note` required for RETURNED | see table above |
 
@@ -149,5 +150,5 @@ The API stores and returns UTC. Show dates and money with `client/src/shared/for
 | 402 | `PLAN_LIMIT_REACHED` |
 | 403 | `FORBIDDEN` (wrong role) |
 | 404 | `NOT_FOUND` (also for other tenants' data) |
-| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
+| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `OFFER_EXPIRED`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
 | 500 | `INTERNAL` |

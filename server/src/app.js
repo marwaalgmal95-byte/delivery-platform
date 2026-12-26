@@ -27,8 +27,9 @@ export function createApp(store) {
     courierStatuses: Object.keys(COURIER_STATUS), vehicleTypes: VEHICLE_TYPES, complaintCategories: COMPLAINT_CATEGORIES,
     currency: config.currency, platformFee: config.platformFee, defaultDeliveryFee: config.defaultDeliveryFee,
     returnCompensationCredits: config.returnCompensationCredits, slaMinutes: config.slaMinutes,
+    deliveryIncludedKm: config.deliveryIncludedKm, deliveryFeePerKm: config.deliveryFeePerKm,
     timezone: config.timezone, maxCashOnHand: config.maxCashOnHand, returnFee: config.returnFee, requireDeliveryCode: config.requireDeliveryCode,
-    dispatch: { maxLocationAgeSeconds: config.maxLocationAgeSeconds, maxAttempts: config.maxDispatchAttempts },
+    dispatch: { maxLocationAgeSeconds: config.maxLocationAgeSeconds, maxAttempts: config.maxDispatchAttempts, acceptSeconds: config.acceptSeconds },
   }));
 
   app.use('/api/auth', authRoutes(store));

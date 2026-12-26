@@ -41,7 +41,7 @@ export async function assignOrder(store, order, courier, by, dispatch) {
   try {
     updated = await store.updateWhere('orders', order.id, { status: S.CREATED, version: order.version }, {
       status: S.ASSIGNED, courierId: courier.id, updatedAt: t, version: (order.version || 0) + 1,
-      dispatch: dispatch || { attempts: 0, rejectedBy: [], ...order.dispatch, escalatedAt: null },
+      dispatch: dispatch || { attempts: 0, rejectedBy: [], ...order.dispatch, escalatedAt: null, respondBy: null },
       history: [...order.history, { status: S.ASSIGNED, at: t, by, note: `Assigned to ${courier.name}` }],
     });
   } catch (e) {
@@ -53,4 +53,53 @@ export async function assignOrder(store, order, courier, by, dispatch) {
     throw conflict('Another courier already took this order', null, 'ORDER_TAKEN');
   }
   return updated;
+}
+
+// Flat fee for the first kilometres, then a price per extra kilometre (straight line from the merchant).
+export function quoteDelivery(merchant, location) {
+  if (!merchant?.location || !location) return { distanceKm: null, deliveryFee: config.defaultDeliveryFee };
+  const km = haversineKm(merchant.location, location);
+  return { distanceKm: Math.round(km * 10) / 10, deliveryFee: config.defaultDeliveryFee + Math.ceil(Math.max(0, km - config.deliveryIncludedKm)) * config.deliveryFeePerKm };
+}
+
+// Offers the order to the nearest courier for `acceptSeconds`. Returns { order: null } when it was escalated instead.
+export async function autoDispatch(store, order) {
+  const d = order.dispatch || { attempts: 0, rejectedBy: [], escalatedAt: null };
+  const { candidates, excluded } = await rankCouriers(store, order);
+  if (d.attempts < config.maxDispatchAttempts) {
+    for (const { courierId } of candidates) {
+      try {
+        const respondBy = new Date(Date.now() + config.acceptSeconds * 1000).toISOString();
+        const courier = await store.get('couriers', courierId);
+        return { excluded, order: await assignOrder(store, order, courier, 'system', { ...d, attempts: d.attempts + 1, escalatedAt: null, respondBy }) };
+      } catch (e) {
+        if (e.code !== 'COURIER_UNAVAILABLE') throw e; // that courier was just taken: try the next one
+      }
+    }
+  }
+  const t = new Date().toISOString();
+  await store.updateWhere('orders', order.id, { status: S.CREATED, version: order.version }, {
+    dispatch: { ...d, respondBy: null, escalatedAt: d.escalatedAt || t }, version: (order.version || 0) + 1, updatedAt: t,
+  });
+  return { order: null, excluded };
+}
+
+// Takes back offers nobody answered in time and offers them to the next courier. Runs every few seconds.
+export async function expireOffers(store) {
+  const t = new Date().toISOString();
+  for (const o of await store.list('orders', { status: S.ASSIGNED })) {
+    if (!o.dispatch?.respondBy || o.dispatch.respondBy > t) continue;
+    const back = await store.updateWhere('orders', o.id, { status: S.ASSIGNED, version: o.version }, {
+      status: S.CREATED, courierId: null, version: (o.version || 0) + 1, updatedAt: t,
+      dispatch: { ...o.dispatch, respondBy: null, rejectedBy: [...new Set([...o.dispatch.rejectedBy, o.courierId])] },
+      history: [...o.history, { status: S.CREATED, at: t, by: 'system', note: 'No answer from the courier in time' }],
+    });
+    if (!back) continue; // confirmed at the last moment
+    await store.update('couriers', o.courierId, { status: C.AVAILABLE, updatedAt: t });
+    try {
+      await autoDispatch(store, back);
+    } catch (e) {
+      if (!e.status) throw e; // someone else took it meanwhile
+    }
+  }
 }
