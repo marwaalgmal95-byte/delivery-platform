@@ -76,6 +76,15 @@ Bootstrap 5.3 RTL وBootstrap Icons وChart.js وLeaflet متثبتين. بعد 
 
 <div dir="rtl">
 
+## شكل كل شاشة
+
+الأسماء والأرقام في الصور للعرض بس.
+
+- [لوحة التاجر](design/merchant.png)
+- [تطبيق المندوب](design/courier.png)
+- [تتبع العميل](design/customer.png)
+- [غرفة العمليات](design/operations.png)
+
 ## المطلوب في كل صفحة
 
 - **حسين (التاجر):** بعد اختيار الموقع على الخريطة، `api.quoteOrder(location)` ترجّع `deliveryFee`. اعرضها في خانة للقراءة فقط فوق زرار «إرسال وتوزيع تلقائي للمندوب».
