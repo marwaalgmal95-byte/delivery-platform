@@ -29,7 +29,7 @@ function RequireRole({ roles, children }) {
 
 function SignOut() {
   const nav = useNavigate();
-  return <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { api.logout(); nav('/login'); }}>خروج</button>;
+  return <button type="button" className="btn min-h-8 border border-slate-600 px-3 text-xs text-slate-50 hover:border-slate-400" onClick={() => { api.logout(); nav('/login'); }}>خروج</button>;
 }
 
 // Merchant and operations get the navy side menu; the courier and the public pages get a phone-first top bar.
@@ -40,32 +40,32 @@ function Frame({ children }) {
   const dark = pathname.startsWith('/ops');
   const links = (dark || pathname.startsWith('/merchant') || (['/pricing', '/complaints/new'].includes(pathname) && user?.role === 'merchant')) && LINKS[user?.role];
 
-  useEffect(() => { document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light'; }, [dark]);
+  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
 
   if (links) {
     return (
-      <div className="masar-app with-side">
-        <aside className="masar-side">
-          <Link to={links[0][0]} className="masar-brand">مسار</Link>
-          <nav className="masar-links mt-lg-3" aria-label="القائمة الرئيسية">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <aside className="flex flex-wrap items-center gap-x-2 bg-navy px-3 py-2.5 text-slate-50 lg:w-58 lg:flex-none lg:flex-col lg:flex-nowrap lg:items-stretch lg:px-3.5 lg:py-5">
+          <Link to={links[0][0]} className="px-2.5 text-2xl font-extrabold text-white">مسار</Link>
+          <nav className="order-3 flex w-full gap-1 overflow-x-auto pt-2 lg:order-none lg:mt-4 lg:flex-col lg:pt-0" aria-label="القائمة الرئيسية">
             {links.map(([to, icon, label]) => (
               <NavLink key={to} to={to} end className="masar-link"><i className={`bi ${icon}`} aria-hidden="true" />{label}</NavLink>
             ))}
           </nav>
-          <div className="masar-user"><div className="mb-lg-2">{user.name}</div><SignOut /></div>
+          <div className="ms-auto flex items-center gap-2.5 text-slate-300 lg:ms-0 lg:mt-auto lg:justify-between lg:px-3">{user.name}<SignOut /></div>
         </aside>
-        <main className="masar-main">{children}</main>
+        <main className="min-w-0 flex-1 p-4 lg:p-6">{children}</main>
       </div>
     );
   }
   return (
-    <div className="masar-app flex-column">
-      <header className="masar-top">
-        <Link to="/" className="masar-brand">مسار</Link>
+    <div className="flex min-h-screen flex-col">
+      <header className="flex items-center gap-3 bg-navy px-4 py-3 text-slate-50">
+        <Link to="/" className="px-2.5 text-2xl font-extrabold text-white">مسار</Link>
         <span className="ms-auto">{user?.name}</span>
-        {user ? <SignOut /> : <Link to="/login" className="btn btn-sm btn-outline-secondary">دخول</Link>}
+        {user ? <SignOut /> : <Link to="/login" className="btn min-h-8 border border-slate-600 px-3 text-xs text-slate-50 hover:border-slate-400">دخول</Link>}
       </header>
-      <main className="masar-main narrow">{children}</main>
+      <main className="mx-auto w-full max-w-xl flex-1 p-4">{children}</main>
     </div>
   );
 }
