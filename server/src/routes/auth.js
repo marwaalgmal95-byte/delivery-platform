@@ -4,6 +4,7 @@ import { wrap, conflict, unauthorized, notFound } from '../errors.js';
 import { check } from '../validate.js';
 import { hashPassword, checkPassword, signToken, publicUser, newId, requireRole } from '../auth.js';
 import { config } from '../config.js';
+import { GOVERNORATE_IDS, governorateById } from '../governorates.js';
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, skip: () => process.env.NODE_ENV === "test" });
 
@@ -18,12 +19,16 @@ export function authRoutes(store) {
       email: { type: 'email', required: true },
       password: { type: 'password', required: true },
       phone: { type: 'phone', required: true },
+      governorate: { type: 'enum', required: true, values: GOVERNORATE_IDS },
       address: { type: 'string', max: 160, default: '' },
+      location: { type: 'location' },
     });
     if (await store.findOne('users', { email: b.email })) throw conflict('An account with this email already exists', null, 'EMAIL_TAKEN');
     const t = new Date().toISOString();
     const merchant = {
-      id: newId('m'), name: b.businessName, phone: b.phone, address: b.address, location: null, returnPolicyAccepted: false,
+      id: newId('m'), name: b.businessName, phone: b.phone, governorate: b.governorate, address: b.address,
+      location: b.location || governorateById(b.governorate).center, // until the merchant pins the shop on the map
+      returnPolicyAccepted: false,
       subscription: { planId: 'STARTER', status: 'TRIAL', startedAt: t, renewsAt: new Date(Date.now() + config.trialDays * 86400000).toISOString(), dedicatedCouriers: 0 },
       createdAt: t, updatedAt: t,
     };

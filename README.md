@@ -7,7 +7,7 @@ Merchant → Courier → Customer → Operations, sharing one order lifecycle:
 
 **Stack:** React (Vite) · Node.js / Express · MongoDB · JWT auth · Leaflet + OpenStreetMap.
 
-**Demo accounts** (password `Demo@1234`): `merchant1@demo.local`, `merchant2@demo.local`, `courier1@demo.local`, `courier2@demo.local`, `admin@demo.local` — or use the one-click buttons on `/login`.
+**Demo accounts** (password `Demo@1234`): `admin@demo.local`, `merchant1`–`merchant6@demo.local`, `courier1`–`courier11@demo.local` (governorates in docs/BACKEND.md) — or use the one-click buttons on `/login`.
 
 ## Live demo
 - Web: https://delivery-web-0l0d.onrender.com  (`/merchant`, `/courier`, `/track/ord-1001`, `/ops`)
@@ -46,7 +46,7 @@ Run API tests: `npm test`
 ```
 server/   Express API  (src/app.js routes · src/constants.js statuses · src/store memory|mongo · test/)
 client/   React app    (src/shared/api.js ← use this · src/pages/<part>/ ← your folder)
-docs/     API.md (contract) · SCOPE.md (Core vs Phase 2) · Design_System.md (colors, type, components) · ISSUES.md (tasks per member)
+docs/     BACKEND.md (start here) · API.md (contract) · SCOPE.md (Core vs Phase 2) · Design_System.md (colors, type, components) · ISSUES.md (tasks per member)
 postman/  Collection + environment — import into Postman
 ```
 
