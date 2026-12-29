@@ -18,6 +18,7 @@ export function createApp(store) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
+  app.set('trust proxy', 1); // Render's proxy
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: '100kb' }));
   app.use(readAuth);
