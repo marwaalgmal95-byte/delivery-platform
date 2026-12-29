@@ -7,7 +7,7 @@ Merchant → Courier → Customer → Operations, sharing one order lifecycle:
 
 **Stack:** React (Vite) · Node.js / Express · MongoDB · JWT auth · Leaflet + OpenStreetMap.
 
-**Demo accounts** (password `Demo@1234`): `merchant1@demo.local`, `merchant2@demo.local`, `courier1@demo.local`, `courier2@demo.local`, `admin@demo.local` — or use the one-click buttons on `/login`.
+**Demo accounts** (password `Demo@1234`): `admin@demo.local`, `merchant1`–`merchant6@demo.local`, `courier1`–`courier11@demo.local` (governorates in docs/BACKEND.md) — or use the one-click buttons on `/login`.
 
 ## Live demo
 - Web: https://delivery-web-0l0d.onrender.com  (`/merchant`, `/courier`, `/track/ord-1001`, `/ops`)
