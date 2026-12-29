@@ -32,21 +32,21 @@ export default function Login() {
   }
 
   return (
-    <section className="card p-4 mt-3">
-      <h1 className="mb-3">الدخول</h1>
+    <section className="card mt-4 p-6">
+      <h1 className="mb-4">الدخول</h1>
       <form onSubmit={(e) => { e.preventDefault(); signIn(email, password); }}>
-        <label className="form-label" htmlFor="email">الإيميل</label>
-        <input id="email" className="form-control mb-3" dir="ltr" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-        <label className="form-label" htmlFor="password">كلمة السر</label>
-        <input id="password" className="form-control mb-3" dir="ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-        <button type="submit" className="btn btn-masar-primary btn-touch w-100" disabled={busy}>{busy ? 'جاري الدخول…' : 'دخول'}</button>
-        {error && <p className="error mt-3 mb-0" role="alert">{error}</p>}
+        <label className="label" htmlFor="email">الإيميل</label>
+        <input id="email" className="input mb-4" dir="ltr" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        <label className="label" htmlFor="password">كلمة السر</label>
+        <input id="password" className="input mb-4" dir="ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        <button type="submit" className="btn btn-masar-primary btn-touch w-full" disabled={busy}>{busy ? 'جاري الدخول…' : 'دخول'}</button>
+        {error && <p className="error mt-4" role="alert">{error}</p>}
       </form>
-      <h2 className="mt-4 mb-2">حسابات التجربة</h2>
+      <h2 className="mt-6 mb-2">حسابات التجربة</h2>
       {DEMO.map(([group, accounts]) => (
-        <div key={group} className="mb-3">
+        <div key={group} className="mb-4">
           <div className="masar-meta mb-1">{group}</div>
-          <div className="d-flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {accounts.map(([label, user]) => (
               <button key={user} type="button" className="btn btn-masar-outline" disabled={busy} onClick={() => signIn(`${user}@demo.local`, 'Demo@1234')}>{label}</button>
             ))}
