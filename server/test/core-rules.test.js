@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, newOrder } from './helpers.js';
-import { haversineKm } from '../src/dispatch.js';
+import { haversineKm, expireOffers } from '../src/dispatch.js';
 import { postOrder } from '../src/ledger.js';
 
 const create = async (as, extra) => (await as('m1').post('/api/orders').send(newOrder(extra)).expect(201)).body;
@@ -12,7 +12,7 @@ async function deliver(as, extra, who = 'c1') {
   await move(as, who, o.id, 'IN_DELIVERY').expect(200);
   return (await move(as, who, o.id, 'DELIVERED').expect(200)).body;
 }
-const here = (as, who, lat = 24.69, lng = 46.68) => as(who).patch('/api/couriers/me/location').send({ location: { lat, lng } }).expect(200);
+const here = (as, who, lat = 30.047, lng = 31.24) => as(who).patch('/api/couriers/me/location').send({ location: { lat, lng } }).expect(200);
 
 test('race: one order never goes to two couriers, and the loser is free again', async () => {
   const { as, store } = await setup();
@@ -61,13 +61,14 @@ test('ledger: delivery is balanced in whole minor units and nobody can edit it',
 
 test('no money moves on cancel or a free return; reconcile repairs a lost entry', async () => {
   const { as, store } = await setup();
+  const before = (await store.list('ledger')).length; // demo deliveries
   const c = await create(as);
   await move(as, 'm1', c.id, 'CANCELLED').expect(200);
   const r = await create(as);
   await as('c1').patch(`/api/orders/${r.id}/assign`).expect(200);
   await move(as, 'c1', r.id, 'IN_DELIVERY').expect(200);
   await move(as, 'c1', r.id, 'RETURNED', 'No answer').expect(200);
-  assert.equal((await store.list('ledger')).length, 0);
+  assert.equal((await store.list('ledger')).length, before);
   assert.ok(await postOrder(store, { ...(await store.get('orders', r.id)), returnFee: 10 }), 'a return fee, when set, is charged to the merchant');
   assert.equal((await as('m1').get('/api/merchants/me/balance').expect(200)).body.due, -10);
   await store.insert('orders', { id: 'lost', merchantId: 'm1', courierId: 'c1', status: 'DELIVERED', amount: 10, history: [], fees: { deliveryFee: 25, merchantCommission: 0.3, courierPlatformFee: 5 } });
@@ -77,6 +78,7 @@ test('no money moves on cancel or a free return; reconcile repairs a lost entry'
 
 test('settlement: shortage needs a note, is recorded, and can be reversed once', async () => {
   const { as } = await setup();
+  const demoCash = (await as('admin').get('/api/stats').expect(200)).body.cashWithCouriers;
   await deliver(as, { amount: 100 });
   const settle = (b) => as('admin').post('/api/couriers/c1/settlements').send(b);
   assert.ok((await settle({ receivedAmount: 120 }).expect(400)).body.error.details.note);
@@ -89,7 +91,7 @@ test('settlement: shortage needs a note, is recorded, and can be reversed once',
   assert.equal((await as('c1').get('/api/couriers/me').expect(200)).body.cashOnHand, 125);
   const rs = await Promise.all([1, 2].map(() => settle({ receivedAmount: 125 })));
   assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
-  assert.equal((await as('admin').get('/api/stats').expect(200)).body.cashWithCouriers, 0);
+  assert.equal((await as('admin').get('/api/stats').expect(200)).body.cashWithCouriers, demoCash);
 });
 
 test('a courier at the cash limit gets no new orders until settled', async () => {
@@ -112,8 +114,8 @@ test('dispatch: nearest fresh courier first, skips who released it, then escalat
   assert.equal(esc.code, 'DISPATCH_ESCALATED');
   assert.ok(esc.details.excluded.some((x) => x.reason === 'STALE_LOCATION'));
   assert.equal((await as('admin').get('/api/stats').expect(200)).body.escalatedOrders, 1);
-  await here(as, 'c1', 24.75, 46.7);
-  await here(as, 'c2', 24.692, 46.686);
+  await here(as, 'c1', 30.1, 31.25);
+  await here(as, 'c2', 30.0475, 31.2395);
   assert.equal((await go().expect(200)).body.courierId, 'c2');
   assert.equal((await as('admin').get('/api/stats').expect(200)).body.escalatedOrders, 0);
   await move(as, 'c2', o.id, 'CREATED', 'Flat tyre').expect(200);
@@ -136,4 +138,44 @@ test('tracking link is secret: not guessable from the order id, never shown to c
   await store.update('orders', o.id, { trackingExpiresAt: '2020-01-01T00:00:00.000Z' });
   await anon.get(`/api${o.trackingPath}`).expect(404);
   await anon.get('/api/track/ord-1001').expect(200); // demo orders keep their short link
+});
+
+test('offer: confirmed offers stay, unanswered ones move to the next courier, then escalate', async () => {
+  const { as, store } = await setup();
+  await here(as, 'c1', 30.0475, 31.2395);
+  await here(as, 'c2', 30.1, 31.25);
+  const o = await create(as);
+  const now = () => store.get('orders', o.id);
+  const offer = (await as('m1').post(`/api/orders/${o.id}/dispatch`).expect(200)).body;
+  assert.equal(offer.courierId, 'c1');
+  assert.ok(offer.dispatch.respondBy > new Date().toISOString());
+  await expireOffers(store);
+  assert.equal((await now()).courierId, 'c1', 'still inside the time limit');
+  const late = async () => store.update('orders', o.id, { dispatch: { ...(await now()).dispatch, respondBy: '2020-01-01T00:00:00.000Z' } });
+  await late();
+  await expireOffers(store);
+  assert.equal((await now()).courierId, 'c2');
+  assert.equal((await store.get('couriers', 'c1')).status, 'AVAILABLE');
+  assert.ok([404, 409].includes((await as('c1').patch(`/api/orders/${o.id}/confirm`)).status));
+  assert.equal((await as('c2').patch(`/api/orders/${o.id}/confirm`).expect(200)).body.dispatch.respondBy, null);
+  await expireOffers(store);
+  assert.equal((await now()).courierId, 'c2', 'confirmed orders never expire');
+  await late();
+  await expireOffers(store);
+  assert.equal((await now()).status, 'CREATED');
+  assert.ok((await now()).dispatch.escalatedAt);
+  await as('c1').patch(`/api/orders/${o.id}/assign`).expect(200);
+  await expireOffers(store);
+  assert.equal((await now()).courierId, 'c1', 'an order taken by hand has no time limit');
+});
+
+test('delivery fee comes from the server: flat near the merchant, per km after that', async () => {
+  const { as } = await setup();
+  const m = (await as('m1').get('/api/merchants/me').expect(200)).body.location;
+  const at = (km) => ({ lat: m.lat + km / 111.195, lng: m.lng });
+  const quote = async (km) => (await as('m1').post('/api/orders/quote').send({ location: at(km) }).expect(200)).body.deliveryFee;
+  assert.equal(await quote(3), 25);
+  assert.equal(await quote(7.5), 34);
+  assert.equal((await create(as, { location: at(7.5), deliveryFee: 1 })).deliveryFee, 34, 'a merchant cannot send their own fee');
+  await as('c1').post('/api/orders/quote').send({ location: m }).expect(403);
 });

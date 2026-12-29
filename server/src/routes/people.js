@@ -6,6 +6,7 @@ import { requireRole } from '../auth.js';
 import { COURIER_STATUS, PLANS, planById } from '../constants.js';
 import { merchantUsage } from './orders.js';
 import { config } from '../config.js';
+import { GOVERNORATE_IDS } from '../governorates.js';
 import { courierCash, merchantBalance, settleCourier } from '../ledger.js';
 
 const now = () => new Date().toISOString();
@@ -13,9 +14,10 @@ const now = () => new Date().toISOString();
 export function courierRoutes(store) {
   const r = Router();
   r.get('/', requireRole('admin'), wrap(async (req, res) => {
-    const { status } = req.query;
+    const { status, governorate } = req.query;
+    if (governorate && !GOVERNORATE_IDS.includes(governorate)) throw badRequest(`Unknown governorate: ${governorate}`);
     if (status && !COURIER_STATUS[status]) throw badRequest(`Unknown courier status: ${status}`);
-    res.json(await store.list('couriers', { status }));
+    res.json(await store.list('couriers', { status, governorate }));
   }));
   r.get('/me', requireRole('courier'), wrap(async (req, res) => {
     const c = await store.get('couriers', req.auth.courierId);

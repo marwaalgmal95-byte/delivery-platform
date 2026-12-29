@@ -25,7 +25,7 @@ test('mongo: accept race, double delivery and double settlement each count once'
       assert.equal(takes.filter((r) => r.status === 200).length, 1);
       const { courierId } = await store.get('orders', o.id);
       const who = courierId === 'c1' ? 'courier1' : 'courier2';
-      assert.equal((await store.list('couriers', { status: 'BUSY' })).length, 1);
+      assert.equal((await store.list('couriers', { status: 'BUSY' })).filter((c) => ['c1', 'c2'].includes(c.id)).length, 1);
       await call(who, 'patch', `/api/orders/${o.id}/status`, { status: 'IN_DELIVERY' }).expect(200);
       const ends = await Promise.all([1, 2].map(() => call(who, 'patch', `/api/orders/${o.id}/status`, { status: 'DELIVERED' })));
       assert.equal(ends.filter((r) => r.status === 200).length, 1);

@@ -13,10 +13,10 @@ test('health and public meta/plans', async () => {
 
 test('auth: register a new merchant tenant, login, me; bad credentials', async () => {
   const { anon } = await setup();
-  const reg = await anon.post('/api/auth/register').send({ businessName: 'Cairo Bakery', name: 'Mona', email: 'Mona@Bakery.com', password: 'secret123', phone: '01012345678' }).expect(201);
+  const reg = await anon.post('/api/auth/register').send({ businessName: 'Cairo Bakery', name: 'Mona', email: 'Mona@Bakery.com', password: 'secret123', phone: '01012345678', governorate: 'CAIRO' }).expect(201);
   assert.equal(reg.body.merchant.subscription.planId, 'STARTER');
   assert.equal(reg.body.merchant.subscription.status, 'TRIAL');
-  await anon.post('/api/auth/register').send({ businessName: 'X', name: 'Y', email: 'mona@bakery.com', password: 'secret123', phone: '01012345678' }).expect(409);
+  await anon.post('/api/auth/register').send({ businessName: 'X', name: 'Y', email: 'mona@bakery.com', password: 'secret123', phone: '01012345678', governorate: 'CAIRO' }).expect(409);
   const login = await anon.post('/api/auth/login').send({ email: 'mona@bakery.com', password: 'secret123' }).expect(200);
   const me = await anon.get('/api/auth/me').set('Authorization', `Bearer ${login.body.token}`).expect(200);
   assert.equal(me.body.user.role, 'merchant');
@@ -39,7 +39,7 @@ test('orders require two different customer phones', async () => {
   const { as } = await setup();
   const r = await as('m1').post('/api/orders').send(newOrder({ customerPhoneAlt: undefined })).expect(400);
   assert.ok(r.body.error.details.customerPhoneAlt);
-  await as('m1').post('/api/orders').send(newOrder({ customerPhoneAlt: '0500000099' })).expect(400);
+  await as('m1').post('/api/orders').send(newOrder({ customerPhoneAlt: '01200000099' })).expect(400);
   await as('c1').post('/api/orders').send(newOrder()).expect(403);
 });
 
@@ -52,7 +52,7 @@ test('full cycle with fees, priority for return-policy merchants, phones hidden 
   assert.equal(mine.customerPhone, null);
   const assigned = (await as('c1').patch(`/api/orders/${o.id}/assign`).send({ courierId: 'c2' }).expect(200)).body;
   assert.equal(assigned.courierId, 'c1', 'a courier can only assign to themself');
-  assert.equal((await as('c1').get(`/api/orders/${o.id}`).expect(200)).body.customerPhone, '0500000099');
+  assert.equal((await as('c1').get(`/api/orders/${o.id}`).expect(200)).body.customerPhone, '01200000099');
   await as('c2').patch(`/api/orders/${o.id}/status`).send({ status: 'IN_DELIVERY' }).expect(404);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'DELIVERED' }).expect(409);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'IN_DELIVERY' }).expect(200);
@@ -116,14 +116,14 @@ test('public tracking hides phones; rating needs delivery + matching phone; aver
   const o = (await as('m1').post('/api/orders').send(newOrder()).expect(201)).body;
   const tr = (await anon.get(`/api${o.trackingPath}`).expect(200)).body;
   assert.equal(tr.customerPhone, undefined);
-  assert.equal(tr.merchantName, 'Al Noor Restaurant');
-  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000099', stars: 5 }).expect(409);
+  assert.equal(tr.merchantName, 'مطعم النور');
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '01200000099', stars: 5 }).expect(409);
   await as('c1').patch(`/api/orders/${o.id}/assign`).expect(200);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'IN_DELIVERY' }).expect(200);
   await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'DELIVERED' }).expect(200);
-  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0599999999', stars: 5 }).expect(404);
-  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000098', stars: 4, comment: 'Fast' }).expect(201);
-  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '0500000098', stars: 4 }).expect(409);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '01299999999', stars: 5 }).expect(404);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '01200000098', stars: 4, comment: 'Fast' }).expect(201);
+  await anon.post(`/api${o.trackingPath}/rating`).send({ phone: '01200000098', stars: 4 }).expect(409);
   assert.equal((await store.get('couriers', 'c1')).ratingAvg, 4);
   assert.equal((await as('c1').get('/api/couriers/c1/ratings').expect(200)).body.length, 1);
   await as('c1').get('/api/couriers/c2/ratings').expect(404);
@@ -131,7 +131,7 @@ test('public tracking hides phones; rating needs delivery + matching phone; aver
 
 test('courier applications: apply, duplicate blocked, admin approves, new courier can log in', async () => {
   const { anon, as } = await setup();
-  const body = { name: 'Youssef', email: 'youssef@mail.com', password: 'courier123', phone: '01099998888', city: 'Cairo', vehicleType: 'motorcycle' };
+  const body = { name: 'Youssef', email: 'youssef@mail.com', password: 'courier123', phone: '01099998888', governorate: 'CAIRO', city: 'القاهرة', vehicleType: 'motorcycle' };
   const app = (await anon.post('/api/courier-applications').send(body).expect(201)).body;
   assert.equal(app.passwordHash, undefined);
   await anon.post('/api/courier-applications').send(body).expect(409);
@@ -160,12 +160,12 @@ test('vehicle requests: price estimate, courier with matching vehicle takes it, 
 test('complaints: anonymous needs a phone, roles tagged, admin resolves with a note, stats count them', async () => {
   const { anon, as } = await setup();
   await anon.post('/api/complaints').send({ category: 'DELAY', message: 'Late' }).expect(400);
-  const c = (await anon.post('/api/complaints').send({ category: 'DELAY', message: 'Late 40 min', orderId: 'ord-1001', againstRole: 'courier', contactPhone: '0540000001' }).expect(201)).body;
+  const c = (await anon.post('/api/complaints').send({ category: 'DELAY', message: 'Late 40 min', orderId: 'ord-1001', againstRole: 'courier', contactPhone: '01240000001' }).expect(201)).body;
   assert.equal(c.fromRole, 'customer');
   const mc = (await as('m1').post('/api/complaints').send({ category: 'PAYMENT', message: 'Fee wrong' }).expect(201)).body;
   assert.equal(mc.fromRole, 'merchant');
   assert.equal((await as('m1').get('/api/complaints/mine').expect(200)).body.length, 1);
-  assert.equal((await as('admin').get('/api/stats').expect(200)).body.openComplaints, 2);
+  assert.equal((await as('admin').get('/api/stats').expect(200)).body.openComplaints, 4, '2 new + 2 demo');
   await as('admin').patch(`/api/complaints/${c.id}`).send({ status: 'RESOLVED' }).expect(400);
   await as('admin').patch(`/api/complaints/${c.id}`).send({ status: 'RESOLVED', resolution: 'Courier warned, fee refunded' }).expect(200);
   await as('m1').get('/api/stats').expect(403);

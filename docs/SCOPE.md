@@ -5,6 +5,8 @@ Phase 2 starts only when every Core box is ticked and all tests pass.
 ## Core (final presentation, 31 December)
 - [x] API: sign-in, tenants, plans, order cycle, returns, complaints, vehicles, ratings
 - [x] API: race-safe accept, nearest-courier dispatch, money ledger, settlements, cash limit, secret tracking links
+- [x] API: 60 s answer limit on automatic offers, delivery fee by distance
+- [x] «مسار» design system in the shared client files (docs/Design_System.md)
 - [ ] Merchant pages (Hussein)
 - [ ] Courier pages (Selma)
 - [ ] Customer pages (Moamen)
@@ -13,7 +15,6 @@ Phase 2 starts only when every Core box is ticked and all tests pass.
 
 ## Phase 2 (one at a time, tests stay green)
 - [ ] Photo proof of delivery: needs private file storage, plus compression in the browser before upload
-- [ ] Scheduler: take an order back when the courier does not start within a time limit
 - [ ] Merchant payouts and courier wallet
 - [ ] Merchant API keys, several branches per merchant, scheduled orders
 - [ ] Heat maps and advanced reports

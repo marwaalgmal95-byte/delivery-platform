@@ -15,9 +15,12 @@ export const config = Object.freeze({
   slaMinutes: num(process.env.SLA_MINUTES, 35),
   trialDays: num(process.env.TRIAL_DAYS, 14),
   // Dates are stored in UTC; screens display them in this zone.
+  deliveryIncludedKm: num(process.env.DELIVERY_INCLUDED_KM, 5), // covered by defaultDeliveryFee
+  deliveryFeePerKm: num(process.env.DELIVERY_FEE_PER_KM, 3), // each started km after that
   timezone: process.env.TIMEZONE || 'Africa/Cairo',
   // Automatic dispatch
   maxLocationAgeSeconds: num(process.env.MAX_LOCATION_AGE_SECONDS, 120),
+  acceptSeconds: num(process.env.ACCEPT_SECONDS, 60), // time a courier has to confirm an automatic offer
   maxDispatchAttempts: num(process.env.MAX_DISPATCH_ATTEMPTS, 5),
   // Cash on delivery
   maxCashOnHand: num(process.env.MAX_CASH_ON_HAND, 3000), // a courier at this limit gets no new orders until settled

@@ -17,11 +17,11 @@ Send `Authorization: Bearer <token>` (api.js does it for you). Tokens last 7 day
 
 | Method | Path | Body | Who |
 |---|---|---|---|
-| POST | `/auth/register` | `{ businessName, name, email, password(≥8), phone, address? }` → new merchant on a 14-day Starter trial | public |
+| POST | `/auth/register` | `{ businessName, name, email, password(≥8), phone, governorate, address?, location? }` → new merchant on a 14-day Starter trial | public |
 | POST | `/auth/login` | `{ email, password }` → `{ token, user }` | public |
 | GET | `/auth/me` | → `{ user, merchant?, courier? }` | signed in |
 
-Demo accounts (password `Demo@1234`): `admin@demo.local`, `merchant1@demo.local` (Growth, accepted return policy), `merchant2@demo.local` (Starter trial), `courier1@demo.local` (motorcycle), `courier2@demo.local` (car), `courier3@demo.local` (quarter truck, offline).
+Demo accounts (password `Demo@1234`): `admin@demo.local` · merchants `merchant1`–`merchant6@demo.local` (1, 2 Cairo · 3 Alexandria · 4 Port Said · 5 Sharqia · 6 Luxor) · couriers `courier1`–`courier11@demo.local` (1–3 Cairo · 4, 5 Alexandria · 6, 7 Port Said · 8, 9 Sharqia · 10, 11 Luxor).
 
 Roles: `admin` (operations) · `merchant` (one tenant) · `courier`. Customers never sign in.
 
@@ -52,7 +52,8 @@ Anything else → `409 INVALID_TRANSITION` with `details.allowed`.
 Every change checks that nobody changed the order first. If someone did: `409 ORDER_CHANGED` (or `ORDER_TAKEN` on accept) → refresh. The courier who loses an accept race may also get `404`, because the order left their list.
 
 ## Automatic dispatch
-`POST /orders/:id/dispatch` (merchant, admin) gives the order to the **nearest** courier (Haversine from the merchant's location). Left out: not AVAILABLE, location older than 120 s, at the cash limit, or released this order before. After 5 attempts, or when nobody fits → `409 DISPATCH_ESCALATED`, and the order counts in `stats.escalatedOrders`. Couriers can still accept it by hand.
+`POST /orders/:id/dispatch` (merchant, admin) gives the order to the **nearest** courier (Haversine from the merchant's location). Left out: in another governorate, not AVAILABLE, location older than 120 s, at the cash limit, or released this order before. After 5 attempts, or when nobody fits → `409 DISPATCH_ESCALATED`, and the order counts in `stats.escalatedOrders`. Couriers can still accept it by hand.
+The chosen courier has 60 s to answer: `order.dispatch.respondBy` is the deadline for the countdown bar, and `PATCH /orders/:id/confirm` (courier) accepts. No answer → the order goes to the next courier, and the first one is skipped. Too late → `409 OFFER_EXPIRED` or `404`. Orders a courier takes by hand have no deadline (`respondBy` is null).
 `GET /orders/:id/candidates` (admin) → `{ candidates: [{ courierId, name, distanceKm }], excluded: [{ courierId, reason }] }`.
 
 ## Money ledger
@@ -70,7 +71,7 @@ Append-only: no edit, no delete. Amounts in `lines` are whole minor units (piast
 A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` on accept until settled. `GET /couriers/me` returns `cashOnHand` and `maxCashOnHand`.
 
 ## Fees and returns (team rules)
-- Customer pays `deliveryFee` (default 25 `CURRENCY`).
+- Customer pays `deliveryFee`. The server sets it: 25 for the first 5 km from the merchant (straight line), then 3 for each started km. Without a map point it is 25. Merchants preview it with `POST /orders/quote { location }` → `{ deliveryFee, distanceKm, currency }`; only an admin can override it.
 - On **DELIVERED** the order gets `fees = { merchantCommission (plan %), courierPlatformFee (5), courierFeeWaived, … }`.
 - On **RETURNED** the platform covers the courier: **+3 fee-free orders** (`courier.feeCredits`). The next deliveries charge 0 until credits run out.
 - Merchants who switch on `returnPolicyAccepted` (they take back undelivered goods) get **priority**: their orders appear first in couriers' available list (`priority: true`).
@@ -79,9 +80,9 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 ## Orders
 | Method | Path | Body / query | Who |
 |---|---|---|---|
-| GET | `/orders` | merchant: own orders `?status=` · courier: `?scope=available` (default) or `?scope=mine` · admin: all `?status=&merchantId=&courierId=` | signed in |
+| GET | `/orders` | merchant: own orders `?status=` · courier: `?scope=available` (default) or `?scope=mine` · admin: all `?status=&governorate=&merchantId=&courierId=` | signed in |
 | GET | `/orders/:id` | | owner / assigned courier / admin |
-| POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, deliveryFee?, notes? }` (admin adds `merchantId`) | merchant, admin |
+| POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, notes? }` (admin adds `merchantId`, `deliveryFee?`) | merchant, admin |
 | PATCH | `/orders/:id/assign` | courier: no body · admin: `{ courierId }` | courier, admin |
 | PATCH | `/orders/:id/status` | `{ status, note? }` — `note` required for RETURNED | see table above |
 
@@ -111,14 +112,14 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 | PATCH | `/couriers/me/location` | `{ location: { lat, lng } }` | courier |
 | PATCH | `/couriers/me/status` | `{ status: AVAILABLE \| OFFLINE }` (not while BUSY) | courier |
 | GET | `/couriers/:id/ratings` | | that courier, admin |
-| GET | `/couriers?status=` · `/couriers/:id` | | admin |
+| GET | `/couriers?status=&governorate=` · `/couriers/:id` | | admin |
 
 ## Public pages
 | Method | Path | Body | Page |
 |---|---|---|---|
-| GET | `/track/:token` | the secret link from `order.trackingPath` (not the order id; demo orders `ord-1001`, `ord-1002` keep short links; expires after 30 days) → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
+| GET | `/track/:token` | the secret link from `order.trackingPath` (not the order id; demo orders `ord-1001`…`ord-1017` keep short links; expires after 30 days) → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
 | POST | `/track/:token/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
-| POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, city, vehicleType, experienceYears? }` | Join as a courier |
+| POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, governorate, city?, vehicleType, experienceYears? }` | Join as a courier |
 | GET | `/vehicle-requests/pricing` | → base + per-km by vehicle | Request a vehicle |
 | POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone }` → `estimatedPrice` | Request a vehicle |
 | POST | `/complaints` | `{ category, message, orderId?, againstRole?, contactName?, contactPhone (required when not signed in) }` | Complaints (customer, merchant, courier) |
@@ -129,12 +130,16 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 ## Operations (admin)
 | Method | Path | Body |
 |---|---|---|
-| GET | `/stats` | → ordersByStatus, couriersByStatus, merchants by plan, **mrr**, openComplaints, pendingApplications, openVehicleRequests |
+| GET | `/stats` | → ordersByStatus, `byGovernorate [{ id, name, orders, delivered, merchants, availableCouriers }]`, couriersByStatus, merchants by plan, **mrr**, openComplaints, pendingApplications, openVehicleRequests |
 | GET / PATCH | `/courier-applications` · `/:id` | `{ status: APPROVED \| REJECTED, note? }` — approving creates the courier account |
 | GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution }` (resolution required to close) |
 | GET | `/vehicle-requests?status=` | couriers see OPEN ones for their vehicle + their own |
 | PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
 | GET | `/meta` | all enums, transitions, fees, currency (public) |
+
+## Governorates
+`CAIRO` القاهرة · `ALEXANDRIA` الإسكندرية · `PORT_SAID` بورسعيد · `SHARQIA` الشرقية · `LUXOR` الأقصر (`GET /meta` → `governorates`, with map centers).
+Merchants and couriers pick one at sign-up (required). An order takes its merchant's governorate, and only couriers of that governorate see it, accept it or get it from dispatch (`409 OTHER_GOVERNORATE`).
 
 ## Dates and currency
 The API stores and returns UTC. Show dates and money with `client/src/shared/format.js` (Africa/Cairo, EGP).
@@ -149,5 +154,5 @@ The API stores and returns UTC. Show dates and money with `client/src/shared/for
 | 402 | `PLAN_LIMIT_REACHED` |
 | 403 | `FORBIDDEN` (wrong role) |
 | 404 | `NOT_FOUND` (also for other tenants' data) |
-| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
+| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `OFFER_EXPIRED`, `OTHER_GOVERNORATE`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
 | 500 | `INTERNAL` |
