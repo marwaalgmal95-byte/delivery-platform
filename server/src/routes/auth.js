@@ -6,13 +6,18 @@ import { hashPassword, checkPassword, signToken, publicUser, newId, requireRole 
 import { config } from '../config.js';
 import { GOVERNORATE_IDS, governorateById } from '../governorates.js';
 
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, skip: () => process.env.NODE_ENV === "test" });
+const skip = () => process.env.NODE_ENV === 'test' && process.env.TEST_RATE_LIMIT !== 'true';
+const common = { windowMs: 15 * 60 * 1000, standardHeaders: 'draft-8', legacyHeaders: false, skip, message: { error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts. Try again in 15 minutes.' } } };
+// Counts wrong passwords per account, not per address: behind the host's proxy everyone can look like one address,
+// and the whole team would share one limit.
+const loginLimiter = rateLimit({ ...common, limit: 30, skipSuccessfulRequests: true, keyGenerator: (req) => String(req.body?.email || '').trim().toLowerCase() });
+const registerLimiter = rateLimit({ ...common, limit: 100, keyGenerator: () => 'register' });
 
 export function authRoutes(store) {
   const r = Router();
 
   // Merchant self sign-up = a new tenant on a 14-day Starter trial.
-  r.post('/register', limiter, wrap(async (req, res) => {
+  r.post('/register', registerLimiter, wrap(async (req, res) => {
     const b = check(req.body, {
       businessName: { type: 'string', required: true, max: 80 },
       name: { type: 'string', required: true, max: 80 },
@@ -38,7 +43,7 @@ export function authRoutes(store) {
     res.status(201).json({ token: signToken(user), user: publicUser(user), merchant });
   }));
 
-  r.post('/login', limiter, wrap(async (req, res) => {
+  r.post('/login', loginLimiter, wrap(async (req, res) => {
     const b = check(req.body, { email: { type: 'email', required: true }, password: { type: 'string', required: true } });
     const user = await store.findOne('users', { email: b.email });
     if (!user || !(await checkPassword(b.password, user.passwordHash))) throw unauthorized('Email or password is incorrect');
