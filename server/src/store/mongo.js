@@ -17,6 +17,7 @@ export function createMongoStore(uri) {
       await c('users').createIndex({ email: 1 }, { unique: true, sparse: true });
       await c('orders').createIndex({ merchantId: 1, status: 1, updatedAt: -1 });
       await c('orders').createIndex({ trackingToken: 1 }, { unique: true, sparse: true });
+      await c('orders').createIndex({ governorate: 1, status: 1 });
       await c('ledger').createIndex({ courierId: 1, createdAt: -1 });
       await c('ledger').createIndex({ merchantId: 1, createdAt: -1 });
     },

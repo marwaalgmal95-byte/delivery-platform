@@ -5,6 +5,7 @@ import { wrap, badRequest, notFound, conflict, forbidden } from '../errors.js';
 import { check } from '../validate.js';
 import { requireRole, hashPassword, newId } from '../auth.js';
 import { config } from '../config.js';
+import { GOVERNORATE_IDS } from '../governorates.js';
 import { findTracked, deliveryCode } from '../tracking.js';
 import {
   VEHICLE_TYPES, VEHICLE_PRICING, APPLICATION_STATUS, VEHICLE_REQUEST_STATUS, COMPLAINT_STATUS, COMPLAINT_CATEGORIES,
@@ -22,7 +23,7 @@ export function trackRoutes(store) {
     const showCode = config.requireDeliveryCode && ['ASSIGNED', 'IN_DELIVERY', 'DELAYED'].includes(o.status);
     const [m, c] = await Promise.all([store.get('merchants', o.merchantId), o.courierId ? store.get('couriers', o.courierId) : null]);
     res.json({
-      id: o.id, status: o.status, merchantName: m?.name || null, customerName: o.customerName, address: o.address, location: o.location,
+      id: o.id, status: o.status, governorate: o.governorate, merchantName: m?.name || null, customerName: o.customerName, address: o.address, location: o.location,
       amount: o.amount, deliveryFee: o.deliveryFee, currency: config.currency, rated: !!o.rated,
       deliveryCode: showCode ? deliveryCode(o.id) : null,
       courier: c ? { name: c.name, vehicleType: c.vehicleType, ratingAvg: c.ratingAvg, location: c.location } : null,
@@ -56,7 +57,7 @@ export function applicationRoutes(store) {
   r.post('/', wrap(async (req, res) => {
     const b = check(req.body, {
       name: { type: 'string', required: true, max: 80 }, email: { type: 'email', required: true }, password: { type: 'password', required: true },
-      phone: { type: 'phone', required: true }, phoneAlt: { type: 'phone' }, city: { type: 'string', required: true, max: 60 },
+      phone: { type: 'phone', required: true }, phoneAlt: { type: 'phone' }, governorate: { type: 'enum', required: true, values: GOVERNORATE_IDS }, city: { type: 'string', max: 60, default: '' },
       vehicleType: { type: 'enum', required: true, values: VEHICLE_TYPES }, experienceYears: { type: 'int', min: 0, max: 50, default: 0 },
     });
     if (await store.findOne('users', { email: b.email }) || await store.findOne('courier_applications', { email: b.email, status: 'PENDING' })) {
@@ -83,7 +84,7 @@ export function applicationRoutes(store) {
     if (b.status === 'APPROVED') {
       courierId = newId('c');
       await store.insert('couriers', {
-        id: courierId, name: app.name, phone: app.phone, status: 'OFFLINE', vehicleType: app.vehicleType, location: null,
+        id: courierId, name: app.name, phone: app.phone, status: 'OFFLINE', governorate: app.governorate || 'CAIRO', vehicleType: app.vehicleType, location: null,
         feeCredits: 0, ratingAvg: null, ratingCount: 0, earningsFeesPaid: 0, createdAt: t, updatedAt: t,
       });
       await store.insert('users', { id: newId('u'), email: app.email, name: app.name, role: 'courier', courierId, passwordHash: app.passwordHash, createdAt: t });
@@ -102,6 +103,7 @@ export function vehicleRoutes(store) {
   // "Request a vehicle" page: anyone (logged in or not).
   r.post('/', wrap(async (req, res) => {
     const b = check(req.body, {
+      governorate: { type: 'enum', values: GOVERNORATE_IDS }, // of the pickup point
       vehicleType: { type: 'enum', required: true, values: types }, pickupAddress: { type: 'string', required: true, max: 200 },
       dropoffAddress: { type: 'string', required: true, max: 200 }, distanceKm: { type: 'number', required: true, min: 0.1, max: 2000 },
       scheduledAt: { type: 'date', required: true }, cargoDescription: { type: 'string', required: true, max: 300 },
@@ -121,7 +123,7 @@ export function vehicleRoutes(store) {
     const me = await store.get('couriers', req.auth.courierId);
     const open = await store.list('vehicle_requests', { status: 'OPEN', vehicleType: me.vehicleType });
     const mine = await store.list('vehicle_requests', { courierId: me.id });
-    res.json([...mine, ...open]);
+    res.json([...mine, ...open.filter((v) => !v.governorate || v.governorate === me.governorate)]);
   }));
   r.patch('/:id/assign', requireRole('admin', 'courier'), wrap(async (req, res) => {
     const v = await store.get('vehicle_requests', req.params.id);

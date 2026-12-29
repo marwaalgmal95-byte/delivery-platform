@@ -5,11 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from './api.js';
 
 const DEMO = [
-  { label: 'تاجر: النور', email: 'merchant1@demo.local', to: '/merchant' },
-  { label: 'تاجر: جرين ماركت', email: 'merchant2@demo.local', to: '/merchant' },
-  { label: 'مندوب: أحمد', email: 'courier1@demo.local', to: '/courier' },
-  { label: 'مندوب: عمر', email: 'courier2@demo.local', to: '/courier' },
-  { label: 'غرفة العمليات', email: 'admin@demo.local', to: '/ops' },
+  ['العمليات', [['غرفة العمليات', 'admin']]],
+  ['التجار', [['القاهرة', 'merchant1'], ['الإسكندرية', 'merchant3'], ['بورسعيد', 'merchant4'], ['الشرقية', 'merchant5'], ['الأقصر', 'merchant6']]],
+  ['المناديب', [['القاهرة', 'courier1'], ['الإسكندرية', 'courier4'], ['بورسعيد', 'courier6'], ['الشرقية', 'courier8'], ['الأقصر', 'courier10']]],
 ];
 const HOME = { merchant: '/merchant', courier: '/courier', admin: '/ops' };
 
@@ -20,12 +18,12 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  async function signIn(e, p, to) {
+  async function signIn(e, p) {
     setBusy(true);
     setError(null);
     try {
       const user = await api.login(e, p);
-      nav(to || HOME[user.role] || '/');
+      nav(HOME[user.role] || '/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -45,12 +43,17 @@ export default function Login() {
         {error && <p className="error mt-3 mb-0" role="alert">{error}</p>}
       </form>
       <h2 className="mt-4 mb-2">حسابات التجربة</h2>
-      <div className="d-flex flex-wrap gap-2">
-        {DEMO.map((d) => (
-          <button key={d.email} type="button" className="btn btn-masar-outline" disabled={busy} onClick={() => signIn(d.email, 'Demo@1234', d.to)}>{d.label}</button>
-        ))}
-        <Link className="btn btn-masar-outline" to="/track/ord-1001">تتبع طلب تجريبي</Link>
-      </div>
+      {DEMO.map(([group, accounts]) => (
+        <div key={group} className="mb-3">
+          <div className="masar-meta mb-1">{group}</div>
+          <div className="d-flex flex-wrap gap-2">
+            {accounts.map(([label, user]) => (
+              <button key={user} type="button" className="btn btn-masar-outline" disabled={busy} onClick={() => signIn(`${user}@demo.local`, 'Demo@1234')}>{label}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <Link className="btn btn-masar-outline" to="/track/ord-1006">تتبع طلب تجريبي</Link>
     </section>
   );
 }

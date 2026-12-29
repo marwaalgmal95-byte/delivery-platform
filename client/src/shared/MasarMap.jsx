@@ -1,8 +1,9 @@
 // Shared map (Leaflet + OpenStreetMap data, CARTO tiles). Light by default, dark in the operations room.
-//   <MasarMap dark markers={[{ id: 'c1', lat: 24.7, lng: 46.68, kind: 'available', label: 'أحمد' }]} />
+//   <MasarMap dark markers={[{ id: 'c1', lat: 30.05, lng: 31.24, kind: 'available', label: 'أحمد' }]} />
 // kind: available (green) · moving (blue, pulses) · late (red, pulses) · place (navy)
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { GOVERNORATES } from './governorates.js';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 
 const KIND = { available: '#10B981', moving: '#2596BE', late: '#EF4444', place: '#1E2530' };
@@ -12,7 +13,7 @@ const icons = Object.fromEntries(Object.entries(KIND).map(([kind, color]) => [ki
 })]));
 
 export default function MasarMap({ markers = [], center, zoom = 12, height = 420, dark = false }) {
-  const start = center || (markers[0] ? [markers[0].lat, markers[0].lng] : [24.7136, 46.6753]);
+  const start = center || (markers[0] ? [markers[0].lat, markers[0].lng] : GOVERNORATES[0].center);
   return (
     <div className="masar-map" dir="ltr" style={{ height }}>
       <MapContainer center={start} zoom={zoom} style={{ height: '100%' }}>

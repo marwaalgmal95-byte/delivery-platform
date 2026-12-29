@@ -5,6 +5,7 @@
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:api": "npm --prefix server run dev",
     "dev:web": "npm --prefix client run dev",
+    "dev:web:live": "npm --prefix client run dev -- --mode live",
     "test": "npm --prefix server test",
     "seed": "npm --prefix server run seed"
   }

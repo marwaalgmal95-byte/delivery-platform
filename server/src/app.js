@@ -10,6 +10,7 @@ import {
 import { authRoutes } from './routes/auth.js';
 import { orderRoutes } from './routes/orders.js';
 import { courierRoutes, merchantRoutes, planRoutes } from './routes/people.js';
+import { GOVERNORATES } from './governorates.js';
 import { ledgerRoutes, cashByCourier } from './ledger.js';
 import { trackRoutes, applicationRoutes, vehicleRoutes, complaintRoutes } from './routes/public.js';
 
@@ -25,6 +26,7 @@ export function createApp(store) {
   app.get('/api/meta', (_req, res) => res.json({
     orderStatuses: Object.keys(ORDER_STATUS), transitions: TRANSITIONS, statusActors: STATUS_ACTORS,
     courierStatuses: Object.keys(COURIER_STATUS), vehicleTypes: VEHICLE_TYPES, complaintCategories: COMPLAINT_CATEGORIES,
+    governorates: GOVERNORATES,
     currency: config.currency, platformFee: config.platformFee, defaultDeliveryFee: config.defaultDeliveryFee,
     returnCompensationCredits: config.returnCompensationCredits, slaMinutes: config.slaMinutes,
     deliveryIncludedKm: config.deliveryIncludedKm, deliveryFeePerKm: config.deliveryFeePerKm,
@@ -54,6 +56,12 @@ export function createApp(store) {
     res.json({
       totalOrders: orders.length,
       ordersByStatus: tally(orders, Object.keys(ORDER_STATUS)),
+      byGovernorate: GOVERNORATES.map(({ id, name }) => ({
+        id, name, orders: orders.filter((o) => o.governorate === id).length,
+        delivered: orders.filter((o) => o.governorate === id && o.status === 'DELIVERED').length,
+        merchants: merchants.filter((m) => m.governorate === id).length,
+        availableCouriers: couriers.filter((c) => c.governorate === id && c.status === 'AVAILABLE').length,
+      })),
       couriersByStatus: tally(couriers, Object.keys(COURIER_STATUS)),
       merchants: { total: merchants.length, active: active.length, byPlan: tally(merchants.map((m) => ({ p: m.subscription?.planId })), PLANS.map((p) => p.id), 'p') },
       mrr: active.reduce((s, m) => s + (m.subscription.monthlyPrice ?? PLANS.find((p) => p.id === m.subscription.planId)?.price ?? 0), 0),

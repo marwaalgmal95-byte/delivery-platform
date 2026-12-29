@@ -23,5 +23,5 @@ export async function setup() {
 }
 
 export const newOrder = (extra = {}) => ({
-  customerName: 'Test Customer', customerPhone: '0500000099', customerPhoneAlt: '0500000098', address: 'Riyadh', amount: 100, ...extra,
+  customerName: 'Test Customer', customerPhone: '01200000099', customerPhoneAlt: '01200000098', address: 'القاهرة', amount: 100, ...extra,
 });

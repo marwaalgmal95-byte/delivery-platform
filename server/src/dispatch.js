@@ -19,7 +19,7 @@ export async function rankCouriers(store, order) {
   const candidates = [];
   const excluded = [];
   for (const c of await store.list('couriers')) {
-    const reason = c.status !== C.AVAILABLE ? c.status
+    const reason = c.governorate !== merchant.governorate ? 'OTHER_GOVERNORATE' : c.status !== C.AVAILABLE ? c.status
       : !c.location || !c.locationUpdatedAt || c.locationUpdatedAt < oldest ? 'STALE_LOCATION'
         : (cash[c.id] || 0) >= config.maxCashOnHand ? 'CASH_LIMIT_REACHED'
           : order.dispatch?.rejectedBy.includes(c.id) ? 'REJECTED_BEFORE' : null;

@@ -68,9 +68,9 @@ Bootstrap 5.3 RTL وBootstrap Icons وChart.js وLeaflet متثبتين. بعد 
 <i className="bi bi-geo-alt" aria-hidden="true" />
 
 <MasarMap dark markers={[
-  { id: 'c1', lat: 24.7, lng: 46.68, kind: 'available', label: 'أحمد' },  // green
-  { id: 'c2', lat: 24.72, lng: 46.66, kind: 'moving' },                   // blue, pulses
-  { id: 'o1', lat: 24.74, lng: 46.7, kind: 'late' },                      // red, pulses
+  { id: 'c1', lat: 30.05, lng: 31.24, kind: 'available', label: 'أحمد' },  // green
+  { id: 'c2', lat: 30.06, lng: 31.22, kind: 'moving' },                   // blue, pulses
+  { id: 'o1', lat: 30.09, lng: 31.32, kind: 'late' },                      // red, pulses
 ]} />
 ```
 

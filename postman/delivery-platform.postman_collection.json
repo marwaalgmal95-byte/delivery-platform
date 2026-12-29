@@ -217,7 +217,7 @@
             "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessName\": \"Cairo Bakery {{$timestamp}}\",\n  \"name\": \"Mona\",\n  \"email\": \"mona{{$timestamp}}@example.com\",\n  \"password\": \"secret123\",\n  \"phone\": \"01012345678\"\n}",
+              "raw": "{\n  \"governorate\": \"ALEXANDRIA\",\n  \"businessName\": \"Cairo Bakery {{$timestamp}}\",\n  \"name\": \"Mona\",\n  \"email\": \"mona{{$timestamp}}@example.com\",\n  \"password\": \"secret123\",\n  \"phone\": \"01012345678\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -354,7 +354,7 @@
             "url": "{{baseUrl}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerName\": \"Postman Customer\",\n  \"customerPhone\": \"0540000099\",\n  \"customerPhoneAlt\": \"0540000098\",\n  \"address\": \"Al Olaya\",\n  \"amount\": 200,\n  \"location\": {\n    \"lat\": 24.74,\n    \"lng\": 46.65\n  }\n}",
+              "raw": "{\n  \"customerName\": \"Postman Customer\",\n  \"customerPhone\": \"01240000099\",\n  \"customerPhoneAlt\": \"01240000098\",\n  \"address\": \"شارع طلعت حرب، وسط البلد\",\n  \"amount\": 200,\n  \"location\": {\n    \"lat\": 30.05,\n    \"lng\": 31.24\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -559,7 +559,7 @@
             "url": "{{baseUrl}}/track/{{trackingToken}}/rating",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"0540000098\",\n  \"stars\": 5,\n  \"comment\": \"Fast and polite\"\n}",
+              "raw": "{\n  \"phone\": \"01240000098\",\n  \"stars\": 5,\n  \"comment\": \"Fast and polite\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -595,7 +595,7 @@
             "url": "{{baseUrl}}/track/{{trackingToken}}/rating",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"0540000098\",\n  \"stars\": 5\n}",
+              "raw": "{\n  \"phone\": \"01240000098\",\n  \"stars\": 5\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -644,7 +644,7 @@
             "url": "{{baseUrl}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerName\": \"Return Test\",\n  \"customerPhone\": \"0540000077\",\n  \"customerPhoneAlt\": \"0540000076\",\n  \"address\": \"Hittin\",\n  \"amount\": 90\n}",
+              "raw": "{\n  \"customerName\": \"Return Test\",\n  \"customerPhone\": \"01240000077\",\n  \"customerPhoneAlt\": \"01240000076\",\n  \"address\": \"شارع طلعت حرب، وسط البلد\",\n  \"amount\": 90\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1037,7 +1037,7 @@
             "url": "{{baseUrl}}/courier-applications",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Youssef\",\n  \"email\": \"youssef{{$timestamp}}@example.com\",\n  \"password\": \"courier123\",\n  \"phone\": \"01099998888\",\n  \"city\": \"Cairo\",\n  \"vehicleType\": \"motorcycle\"\n}",
+              "raw": "{\n  \"governorate\": \"PORT_SAID\",\n  \"name\": \"Youssef\",\n  \"email\": \"youssef{{$timestamp}}@example.com\",\n  \"password\": \"courier123\",\n  \"phone\": \"01099998888\",\n  \"city\": \"بورسعيد\",\n  \"vehicleType\": \"motorcycle\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1132,7 +1132,7 @@
             "url": "{{baseUrl}}/complaints",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"DELAY\",\n  \"message\": \"Arrived 40 minutes late\",\n  \"againstRole\": \"courier\",\n  \"contactPhone\": \"0540000001\"\n}",
+              "raw": "{\n  \"category\": \"DELAY\",\n  \"message\": \"Arrived 40 minutes late\",\n  \"againstRole\": \"courier\",\n  \"contactPhone\": \"01240000001\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1387,7 +1387,7 @@
             "url": "{{baseUrl}}/couriers/me/location",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"location\": {\n    \"lat\": 24.6915,\n    \"lng\": 46.6855\n  }\n}",
+              "raw": "{\n  \"location\": {\n    \"lat\": 30.05,\n    \"lng\": 31.24\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1432,7 +1432,7 @@
             "url": "{{baseUrl}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerName\": \"Dispatch Customer\",\n  \"customerPhone\": \"0540000077\",\n  \"customerPhoneAlt\": \"0540000078\",\n  \"address\": \"Al Olaya\",\n  \"amount\": 100\n}",
+              "raw": "{\n  \"customerName\": \"Dispatch Customer\",\n  \"customerPhone\": \"01240000077\",\n  \"customerPhoneAlt\": \"01240000078\",\n  \"address\": \"شارع طلعت حرب، وسط البلد\",\n  \"amount\": 100\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -3,6 +3,7 @@ import { wrap, badRequest, forbidden, notFound, conflict, planLimit } from '../e
 import { check } from '../validate.js';
 import { requireRole, newId } from '../auth.js';
 import { config } from '../config.js';
+import { GOVERNORATE_IDS } from '../governorates.js';
 import { postOrder, courierCash } from '../ledger.js';
 import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispatch.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
@@ -44,7 +45,8 @@ export function orderRoutes(store) {
 
   // GET /api/orders?status=&scope=available|mine&merchantId=&courierId=
   r.get('/', wrap(async (req, res) => {
-    const { status, scope } = req.query;
+    const { status, scope, governorate } = req.query;
+    if (governorate && !GOVERNORATE_IDS.includes(governorate)) throw badRequest(`Unknown governorate: ${governorate}`);
     if (status && !S[status]) throw badRequest(`Unknown order status: ${status}`);
     const a = req.auth;
     let rows;
@@ -54,14 +56,15 @@ export function orderRoutes(store) {
       if (scope === 'mine') rows = await store.list('orders', { courierId: a.courierId, status });
       else {
         // Available jobs. Merchants who accepted the return policy get priority (team decision).
-        rows = await store.list('orders', { status: S.CREATED });
+        const me = await store.get('couriers', a.courierId);
+        rows = await store.list('orders', { status: S.CREATED, governorate: me.governorate });
         const merchants = await store.list('merchants');
         const priority = new Set(merchants.filter((m) => m.returnPolicyAccepted).map((m) => m.id));
         rows = rows.map((o) => ({ ...o, priority: priority.has(o.merchantId) }))
           .sort((x, y) => Number(y.priority) - Number(x.priority) || x.createdAt.localeCompare(y.createdAt));
       }
     } else {
-      rows = await store.list('orders', { status, merchantId: req.query.merchantId, courierId: req.query.courierId });
+      rows = await store.list('orders', { status, governorate, merchantId: req.query.merchantId, courierId: req.query.courierId });
     }
     res.json(rows.map((o) => forViewer(o, a)));
   }));
@@ -106,7 +109,7 @@ export function orderRoutes(store) {
     const deliveryFee = req.auth.role === 'admin' && b.deliveryFee !== undefined ? round2(b.deliveryFee) : quoteDelivery(merchant, b.location).deliveryFee;
     const t = now();
     const order = {
-      id: newId('ord'), merchantId, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
+      id: newId('ord'), merchantId, governorate: merchant.governorate, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
       address: b.address, location: b.location || null, amount: round2(b.amount), deliveryFee, notes: b.notes,
       status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null, version: 0,
       trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
@@ -125,6 +128,7 @@ export function orderRoutes(store) {
     const courier = await store.get('couriers', courierId);
     if (!courier) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (courier.status !== C.AVAILABLE) throw conflict(`Courier is ${courier.status}, not AVAILABLE`, null, 'COURIER_UNAVAILABLE');
+    if (courier.governorate !== order.governorate) throw conflict('This order is in another governorate', null, 'OTHER_GOVERNORATE');
     const cash = await courierCash(store, courierId);
     if (cash >= config.maxCashOnHand) {
       throw conflict('Cash limit reached. Settle with operations before taking new orders.', { cashOnHand: cash, maxCashOnHand: config.maxCashOnHand }, 'CASH_LIMIT_REACHED');
