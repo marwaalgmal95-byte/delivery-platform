@@ -6,27 +6,31 @@
 
 | الملف | فيه إيه |
 |---|---|
-| `client/src/shared/masar-theme.css` | المتغيرات والكلاسات |
+| `client/src/shared/masar-theme.css` | ألوان وخطوط «مسار» في Tailwind، والكلاسات الجاهزة |
 | `client/src/shared/statusColors.js` | لون واسم كل حالة |
 | `client/src/shared/StatusBadge.jsx` | شارة الحالة |
 | `client/src/shared/MasarMap.jsx` | الخريطة، فاتحة وداكنة |
 | `client/src/shared/format.js` | الفلوس والتواريخ |
 
-Bootstrap 5.3 RTL وBootstrap Icons وChart.js وLeaflet متثبتين. بعد سحب develop شغّلوا `npm run install:all`.
+المشروع شغال بـTailwind CSS v4 (من غير Bootstrap). أيقونات Bootstrap Icons وChart.js وLeaflet متثبتين. بعد سحب develop شغّلوا `npm run install:all`.
 
 ## الألوان
 
-| الاستخدام | المتغير | فاتح | داكن (العمليات) |
+| الاستخدام | الكلاس | فاتح | داكن (العمليات) |
 |---|---|---|---|
-| الخلفية | `--masar-bg` | `#F4F6F9` | `#13171F` |
-| البطاقات | `--masar-card` | `#FFFFFF` | `#1B202B` |
-| الحدود | `--masar-border` | `#E2E8F0` | `#2D3748` |
-| النص الأساسي | `--masar-text-main` | `#1E293B` | `#F8FAFC` |
-| النص الثانوي | `--masar-text-muted` | `#64748B` | `#94A3B8` |
-| الهوية والقائمة الجانبية | `--masar-navy` | `#1E2530` | `#1E2530` |
-| الأزرار الأساسية | `--masar-primary` | `#2596BE` | `#2596BE` |
+| الخلفية | `bg-page` | `#F4F6F9` | `#13171F` |
+| البطاقات | `bg-card` | `#FFFFFF` | `#1B202B` |
+| الحدود | `border-line` | `#E2E8F0` | `#2D3748` |
+| النص الأساسي | `text-ink` | `#1E293B` | `#F8FAFC` |
+| النص الثانوي | `text-muted` | `#64748B` | `#94A3B8` |
+| الهوية والقائمة الجانبية | `bg-navy` | `#1E2530` | `#1E2530` |
+| الأزرار الأساسية | `bg-primary` | `#2596BE` | `#2596BE` |
 
-الوضع الداكن بيشتغل لوحده في أي صفحة تحت `/ops`.
+وكمان `success` و`warning` و`danger` و`info` و`purple`، وكل واحد ليه نسخة ناعمة زي `bg-success-soft`.
+
+الوضع الداكن بيشتغل لوحده في أي صفحة تحت `/ops`، والألوان اللي فوق بتتبدّل لوحدها. `dark:` للحالات الخاصة بس.
+
+الصفحة من اليمين للشمال، فاستخدموا `ms-` و`me-` و`ps-` و`pe-` و`text-start` بدل `ml-` و`mr-` و`text-left`.
 
 ## حالات الطلب
 
@@ -59,11 +63,13 @@ Bootstrap 5.3 RTL وBootstrap Icons وChart.js وLeaflet متثبتين. بعد 
 </div>
 
 ```jsx
-<div className="card p-3">…</div>
+<div className="card p-4">…</div>
 <button className="btn btn-masar-primary">طلب جديد</button>
 <button className="btn btn-masar-outline">انسخ اللينك</button>
-<button className="btn btn-masar-primary btn-touch w-100">اقبل الطلب</button>   {/* 48px, courier app */}
+<button className="btn btn-masar-primary btn-touch w-full">اقبل الطلب</button>   {/* 48px, courier app */}
 <table className="table">…</table>
+<input className="input" />   <label className="label">الاسم</label>
+<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">…</div>
 <StatusBadge status={order.status} />
 <i className="bi bi-geo-alt" aria-hidden="true" />
 

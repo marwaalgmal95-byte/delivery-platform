@@ -15,7 +15,7 @@ const icons = Object.fromEntries(Object.entries(KIND).map(([kind, color]) => [ki
 export default function MasarMap({ markers = [], center, zoom = 12, height = 420, dark = false }) {
   const start = center || (markers[0] ? [markers[0].lat, markers[0].lng] : GOVERNORATES[0].center);
   return (
-    <div className="masar-map" dir="ltr" style={{ height }}>
+    <div className="isolate overflow-hidden rounded-card border border-line" dir="ltr" style={{ height }}>
       <MapContainer center={start} zoom={zoom} style={{ height: '100%' }}>
         <TileLayer
           url={`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`}
