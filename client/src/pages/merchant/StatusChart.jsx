@@ -5,14 +5,17 @@ import { ArcElement, Chart as ChartJS, Tooltip } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
 import { STATUS } from '../../shared/statusColors.js';
 import { countByStatus, isToday } from './orderStats.js';
+import { useMerchantTheme } from './merchantSession.js';
 
 ChartJS.register(ArcElement, Tooltip);
 
 const PERIODS = [['today', 'النهارده'], ['all', 'كل الطلبات']];
-const CARD_BG = '#FFFFFF'; // 2px gap between slices, same as the card behind them
+// 2px gap between slices, same as the card behind them (--masar-card in masar-theme.css; the canvas can't read CSS)
+const CARD_BG = { light: '#FFFFFF', dark: '#1B202B' };
 
 export default function StatusChart({ orders, loading, failed }) {
   const [period, setPeriod] = useState('today');
+  const { dark } = useMerchantTheme();
   const shown = period === 'today' ? orders.filter((o) => isToday(o.createdAt)) : orders;
   const counts = countByStatus(shown);
   const total = shown.length;
@@ -24,7 +27,7 @@ export default function StatusChart({ orders, loading, failed }) {
     datasets: [{
       data: rows.map((r) => r.n),
       backgroundColor: rows.map((r) => r.color),
-      borderColor: CARD_BG,
+      borderColor: dark ? CARD_BG.dark : CARD_BG.light,
       borderWidth: 2,
       hoverOffset: 6,
     }],

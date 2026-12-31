@@ -20,6 +20,7 @@ import OpsChat from './OpsChat.jsx';
 import OrderDetails from './OrderDetails.jsx';
 import RatingPage from './RatingPage.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
+import MerchantShell, { ThemeToggle } from './MerchantShell.jsx';
 
 const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
@@ -52,7 +53,8 @@ export default function MerchantDashboard() {
   const closePaid = useCallback(() => navigate(`${location.pathname}${location.search}`, { replace: true, state: null }), [navigate, location.pathname, location.search]);
 
   return (
-    // minmax(0,1fr) everywhere: a wide table scrolls inside its card instead of widening the page on phones
+    <MerchantShell>
+    {/* minmax(0,1fr) everywhere: a wide table scrolls inside its card instead of widening the page on phones */}
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {paid && (
         <SuccessAlert title={`باقة ${paid.plan} اتفعّلت`} onClose={closePaid}>
@@ -68,6 +70,7 @@ export default function MerchantDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>أهلاً{account.merchant ? `، ${account.merchant.name}` : ''}</h1>
         <div className="flex flex-wrap gap-2">
+          <ThemeToggle />
           <button type="button" className="btn btn-masar-outline" onClick={() => setChatOpen(true)} aria-haspopup="dialog">
             <i className="bi bi-chat-dots" aria-hidden="true" />راسل العمليات
             {support.unread > 0 && <span className="rounded-full bg-danger px-1.5 text-xs text-white">{support.unread}</span>}
@@ -140,5 +143,6 @@ export default function MerchantDashboard() {
 
       <OpsChat open={chatOpen} onClose={closeChat} orders={orders} support={support} />
     </div>
+    </MerchantShell>
   );
 }
