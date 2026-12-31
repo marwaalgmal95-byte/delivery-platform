@@ -24,6 +24,13 @@ const MERCHANTS = [
   { id: 'm5', governorate: 'SHARQIA', name: 'حلويات الشرقية', phone: '01000000005', address: 'ميدان عرابي، الزقازيق', location: at(30.585, 31.501), returnPolicyAccepted: true, plan: 'STARTER' },
   { id: 'm6', governorate: 'LUXOR', name: 'هدايا طيبة', phone: '01000000006', address: 'شارع المحطة', location: at(25.699, 32.644), returnPolicyAccepted: true, plan: 'GROWTH' },
 ];
+// [merchant, name, price, stock (null = not counted), category]
+const PRODUCTS = [
+  ['m1', 'وجبة فراخ مشوية', 120, null, 'وجبات'], ['m1', 'ساندوتش شاورما', 65, null, 'ساندوتشات'], ['m1', 'بيتزا وسط', 140, null, 'بيتزا'], ['m1', 'عصير فريش', 35, 40, 'مشروبات'],
+  ['m2', 'سلة خضار', 90, 25, 'خضار'], ['m2', 'كيلو تفاح', 60, 50, 'فاكهة'], ['m2', 'لبن 1 لتر', 45, 30, 'ألبان'],
+  ['m3', 'سمك بلطي مشوي', 160, null, 'مشويات'], ['m3', 'جمبري مقلي', 280, 12, 'مقليات'], ['m4', 'كمامات 50 قطعة', 75, 100, 'مستلزمات'], ['m4', 'ترمومتر ديجيتال', 130, 15, 'أجهزة'],
+  ['m5', 'كيلو بسبوسة', 110, 20, 'حلويات'], ['m5', 'علبة كنافة', 150, 10, 'حلويات'], ['m6', 'تمثال صغير', 200, 8, 'هدايا'], ['m6', 'بردية ملونة', 85, 35, 'هدايا'],
+].map(([merchantId, name, price, stock, category], i) => ({ id: `prd-${i + 1}`, merchantId, name, price, stock, category, active: true }));
 const COURIERS = [
   { id: 'c1', governorate: 'CAIRO', name: 'أحمد علي', status: 'AVAILABLE', vehicleType: 'motorcycle', location: at(30.05, 31.245) },
   { id: 'c2', governorate: 'CAIRO', name: 'عمر صالح', status: 'AVAILABLE', vehicleType: 'car', location: at(30.06, 31.33) },
@@ -103,6 +110,7 @@ export async function seedDemo(store) {
     if (!existing) await store.insert('couriers', { ...c, ...defaults, createdAt: t, updatedAt: t });
     else if (!existing.governorate) await store.update('couriers', c.id, { ...(existing.feeCredits === undefined ? defaults : {}), ...profile, updatedAt: t });
   }
+  for (const p of PRODUCTS) if (!(await store.get('products', p.id))) await store.insert('products', { ...p, createdAt: t, updatedAt: t });
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   for (const u of USERS) {
     const existing = await store.get('users', u.id);

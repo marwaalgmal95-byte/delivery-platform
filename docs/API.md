@@ -105,6 +105,33 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 | BUSINESS | 799 | unlimited | 2% |
 | FLEET (couriers as a service, for companies) | 1500 × dedicated couriers | unlimited | 0% |
 
+## Merchant's store (products)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/products` | | The signed-in merchant's products. Admin: `?merchantId=` |
+| POST | `/products` | `{ name, price, stock?, category? }` | No `stock` = not counted, always available |
+| PATCH | `/products/:id` | any of the same fields | `stock: null` stops counting |
+| DELETE | `/products/:id` | | Hidden; old orders keep their lines |
+
+`POST /orders` also takes `items: [{ productId, qty }]` in place of `amount`. The server adds up the amount from the store's prices, takes the stock, and keeps `order.items` (`name`, `price`, `qty`). Too little stock → 409 `OUT_OF_STOCK` with `details: { productId, name, left }`. Cancelling puts the stock back; a returned order does not, because the goods may be spoiled.
+
+## Merchant ↔ operations messages
+
+| Method | Path | Body | Who |
+|---|---|---|---|
+| GET | `/support?status=&type=` | | Merchant: own. Admin: all, with `merchantName`. Each has `messages[]` and `unread` |
+| POST | `/support` | `{ type: COMPLAINT \| ORDER \| QUESTION, message, orderId? }` | Merchant |
+| POST | `/support/:id/messages` | `{ message }` | Both. Status becomes `ANSWERED` (operations) or `OPEN` (merchant) |
+| POST | `/support/:id/read` | | Both: clears `unread` |
+| PATCH | `/support/:id` | `{ status: OPEN \| CLOSED }` | Admin |
+
+`GET /stats` has `unreadMessages`.
+
+## Merchant's rating
+
+`GET /merchants/me/feedback` → `{ rating, delivered, against, items }`. Items are customer complaints operations closed with a `fault` (`merchant`, `courier`, `customer`, `platform`). Rating = 5 × (1 − merchant-fault complaints ÷ delivered orders); `null` with no delivered orders.
+
 ## Couriers
 | Method | Path | Body | Who |
 |---|---|---|---|
@@ -132,7 +159,7 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 |---|---|---|
 | GET | `/stats` | → ordersByStatus, `byGovernorate [{ id, name, orders, delivered, merchants, availableCouriers }]`, couriersByStatus, merchants by plan, **mrr**, openComplaints, pendingApplications, openVehicleRequests |
 | GET / PATCH | `/courier-applications` · `/:id` | `{ status: APPROVED \| REJECTED, note? }` — approving creates the courier account |
-| GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution }` (resolution required to close) |
+| GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution, fault? }` (resolution required to close) |
 | GET | `/vehicle-requests?status=` | couriers see OPEN ones for their vehicle + their own |
 | PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
 | GET | `/meta` | all enums, transitions, fees, currency (public) |

@@ -60,3 +60,9 @@ export const APPLICATION_STATUS = Object.freeze(['PENDING', 'APPROVED', 'REJECTE
 export const VEHICLE_REQUEST_STATUS = Object.freeze(['OPEN', 'ASSIGNED', 'COMPLETED', 'CANCELLED']);
 export const COMPLAINT_STATUS = Object.freeze(['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED']);
 export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER']);
+// Whose fault a reviewed complaint was. Only 'merchant' lowers the merchant's rating.
+export const COMPLAINT_FAULTS = Object.freeze(['merchant', 'courier', 'customer', 'platform']);
+
+// Merchant ↔ operations messages.
+export const SUPPORT_TYPES = Object.freeze(['COMPLAINT', 'ORDER', 'QUESTION']);
+export const SUPPORT_STATUS = Object.freeze(['OPEN', 'ANSWERED', 'CLOSED']); // OPEN waits for operations

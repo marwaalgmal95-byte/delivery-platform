@@ -1,11 +1,11 @@
 // OWNER: Member 1 — Merchant. "الشكاوى" view of the dashboard, two tabs:
 // - التقييم وشكاوى العملاء: operations check each customer complaint and decide whose fault it was.
 //   The courier's fault (delay, behaviour...) does not touch the merchant's rating; the product's fault
-//   (wrong item, damaged, missing) does. The API has no endpoint that sends this to the merchant yet,
-//   so the tab explains the rule until the Team Leader adds one (e.g. GET /merchants/me/feedback).
+//   (wrong item, damaged, missing) does. The outcome comes from GET /merchants/me/feedback.
 // - شكاوى المندوبين: pick the courier by name (from the couriers who carried this merchant's orders),
 //   the order, the reason, and explain if needed. Sent as POST /complaints, againstRole 'courier'.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../../shared/api.js';
 import { formatDate } from '../../shared/format.js';
 import { friendlyError } from './friendlyError.js';
 import { CATEGORY, STATUS, useMyComplaints } from './useMyComplaints.js';
@@ -44,20 +44,31 @@ function FaultRule({ icon, tone, title, affects, examples }) {
   );
 }
 
+const FAULT = { merchant: 'المشكلة من المنتج', courier: 'المشكلة من المندوب', customer: 'مشكلة من عند العميل', platform: 'مشكلة من المنصة' };
+
 function CustomerFeedback() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { let on = true; api.myFeedback().then((d) => { if (on) setData(d); }, (e) => { if (on) setError(e.message); }); return () => { on = false; }; }, []);
   return (
     <div className="grid gap-4">
       <div className="flex items-center gap-4 rounded-btn bg-page p-4">
         <i className="bi bi-star text-3xl text-warning" aria-hidden="true" />
         <div>
-          <p className="font-bold">لسه مفيش تقييم ليك</p>
-          <p className="text-muted">العمليات بتراجع كل شكوى من عميل وتحدد المشكلة كانت من مين، وبعدها تبعتلك النتيجة هنا.</p>
+          <p className="font-bold">{error ? friendlyError(error) : !data ? 'بنحمّل…' : data.rating === null ? 'لسه مفيش تقييم ليك' : `${data.rating} من 5`}</p>
+          <p className="text-muted">{data?.rating != null ? `من ${data.delivered} طلب اتسلّم، ${data.against ? `${data.against} شكوى كانت من المنتج` : 'ومفيش شكاوى كانت من المنتج'}.` : 'العمليات بتراجع كل شكوى من عميل وتحدد المشكلة كانت من مين، والنتيجة بتظهر هنا.'}</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <FaultRule icon="bi-truck" tone="text-info" title="لو المشكلة من المندوب" affects={false} examples="زي التأخير، أو طريقة التعامل مع العميل، أو التحصيل." />
         <FaultRule icon="bi-box-seam" tone="text-danger" title="لو المشكلة من المنتج" affects examples="زي صنف غلط، أو حاجة ناقصة، أو المنتج نفسه بايظ." />
       </div>
+      {data?.items.length > 0 && <ul className="grid gap-2">{data.items.map((c) => (
+        <li key={c.id} className="rounded-btn border border-line p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><b>{CATEGORY[c.category] || c.category}</b><span className={c.affectsRating ? 'text-danger' : 'text-success'}>{FAULT[c.fault]}</span></div>
+          <p className="mt-1 whitespace-pre-wrap">{c.message}</p>
+          <p className="masar-meta"><span dir="ltr">{c.orderId}</span> · قرار العمليات: {c.resolution}</p>
+        </li>))}</ul>}
       <p className="masar-meta">الشكوى اللي العمليات تثبت إنها صح بس هي اللي بتتحسب. لو عندك مشكلة مع عميل ابعتها من «راسل العمليات» فوق.</p>
     </div>
   );

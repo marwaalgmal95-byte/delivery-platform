@@ -73,6 +73,20 @@ export const api = {
   cancelPlan: () => post('/merchants/me/subscription/cancel'),
   myBalance: () => request('/merchants/me/balance'), // { due, entries, currency }
   myComplaints: () => request('/complaints/mine'),
+  myFeedback: () => request('/merchants/me/feedback'), // { rating, delivered, against, items }: reviewed customer complaints
+
+  // merchant's store. Send createOrder({ items: [{ productId, qty }] }) and the server adds up the amount and takes the stock.
+  products: () => request('/products'),
+  addProduct: (p) => post('/products', p), // { name, price, stock?, category? }; stock null = not counted
+  updateProduct: (id, fields) => patch(`/products/${id}`, fields),
+  removeProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+
+  // merchant ↔ operations messages
+  supportThreads: (filter) => request(`/support${qs(filter)}`), // merchant: own; admin: all. { status, type }
+  startSupport: (form) => post('/support', form), // merchant: { type: 'COMPLAINT' | 'ORDER' | 'QUESTION', message, orderId? }
+  replySupport: (id, message) => post(`/support/${id}/messages`, { message }),
+  readSupport: (id) => post(`/support/${id}/read`),
+  setSupportStatus: (id, status) => patch(`/support/${id}`, { status }), // admin: OPEN | CLOSED
 
   // courier
   myCourier: () => request('/couriers/me'), // incl. cashOnHand, maxCashOnHand
@@ -95,5 +109,5 @@ export const api = {
   reviewApplication: (id, status, note) => patch(`/courier-applications/${id}`, { status, note }),
   vehicleRequests: (status) => request(`/vehicle-requests${qs({ status })}`),
   complaints: (status) => request(`/complaints${qs({ status })}`),
-  resolveComplaint: (id, status, resolution) => patch(`/complaints/${id}`, { status, resolution }),
+  resolveComplaint: (id, status, resolution, fault) => patch(`/complaints/${id}`, { status, resolution, fault }),
 };

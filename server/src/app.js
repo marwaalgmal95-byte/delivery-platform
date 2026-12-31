@@ -5,11 +5,13 @@ import { config } from './config.js';
 import { ApiError, wrap } from './errors.js';
 import { readAuth, requireRole } from './auth.js';
 import {
-  ORDER_STATUS, COURIER_STATUS, TRANSITIONS, STATUS_ACTORS, PLANS, VEHICLE_TYPES, COMPLAINT_CATEGORIES,
+  ORDER_STATUS, COURIER_STATUS, TRANSITIONS, STATUS_ACTORS, PLANS, VEHICLE_TYPES, COMPLAINT_CATEGORIES, COMPLAINT_FAULTS, SUPPORT_TYPES,
 } from './constants.js';
 import { authRoutes } from './routes/auth.js';
 import { orderRoutes } from './routes/orders.js';
 import { courierRoutes, merchantRoutes, planRoutes } from './routes/people.js';
+import { productRoutes } from './routes/products.js';
+import { supportRoutes } from './routes/support.js';
 import { GOVERNORATES } from './governorates.js';
 import { ledgerRoutes, cashByCourier } from './ledger.js';
 import { trackRoutes, applicationRoutes, vehicleRoutes, complaintRoutes } from './routes/public.js';
@@ -26,7 +28,7 @@ export function createApp(store) {
   app.get('/api/health', (_req, res) => res.json({ ok: true, version: 2, store: store.kind, time: new Date().toISOString() }));
   app.get('/api/meta', (_req, res) => res.json({
     orderStatuses: Object.keys(ORDER_STATUS), transitions: TRANSITIONS, statusActors: STATUS_ACTORS,
-    courierStatuses: Object.keys(COURIER_STATUS), vehicleTypes: VEHICLE_TYPES, complaintCategories: COMPLAINT_CATEGORIES,
+    courierStatuses: Object.keys(COURIER_STATUS), vehicleTypes: VEHICLE_TYPES, complaintCategories: COMPLAINT_CATEGORIES, complaintFaults: COMPLAINT_FAULTS, supportTypes: SUPPORT_TYPES,
     governorates: GOVERNORATES,
     currency: config.currency, platformFee: config.platformFee, defaultDeliveryFee: config.defaultDeliveryFee,
     returnCompensationCredits: config.returnCompensationCredits, slaMinutes: config.slaMinutes,
@@ -40,6 +42,8 @@ export function createApp(store) {
   app.use('/api/orders', orderRoutes(store));
   app.use('/api/couriers', courierRoutes(store));
   app.use('/api/merchants', merchantRoutes(store));
+  app.use('/api/products', productRoutes(store));
+  app.use('/api/support', supportRoutes(store));
   app.use('/api/ledger', ledgerRoutes(store));
   app.use('/api/track', trackRoutes(store));
   app.use('/api/courier-applications', applicationRoutes(store));
@@ -48,9 +52,10 @@ export function createApp(store) {
 
   // Ops dashboard numbers.
   app.get('/api/stats', requireRole('admin'), wrap(async (_req, res) => {
-    const [orders, couriers, merchants, complaints, apps, vehicles] = await Promise.all([
+    const [orders, couriers, merchants, complaints, apps, vehicles, unread] = await Promise.all([
       store.list('orders'), store.list('couriers'), store.list('merchants'), store.list('complaints'),
       store.list('courier_applications'), store.list('vehicle_requests'),
+      store.count('support_threads', { unreadByOps: true }),
     ]);
     const tally = (rows, keys, field = 'status') => Object.fromEntries(keys.map((k) => [k, rows.filter((r) => r[field] === k).length]));
     const active = merchants.filter((m) => m.subscription?.status === 'ACTIVE');
@@ -68,6 +73,7 @@ export function createApp(store) {
       mrr: active.reduce((s, m) => s + (m.subscription.monthlyPrice ?? PLANS.find((p) => p.id === m.subscription.planId)?.price ?? 0), 0),
       currency: config.currency,
       openComplaints: complaints.filter((c) => c.status === 'OPEN' || c.status === 'IN_REVIEW').length,
+      unreadMessages: unread,
       pendingApplications: apps.filter((a) => a.status === 'PENDING').length,
       escalatedOrders: orders.filter((o) => o.status === 'CREATED' && o.dispatch?.escalatedAt).length,
       cashWithCouriers: Object.values(await cashByCourier(store)).reduce((s, n) => s + n, 0),

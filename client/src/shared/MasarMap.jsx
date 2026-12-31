@@ -1,8 +1,9 @@
-// Shared map (Leaflet + OpenStreetMap data, CARTO tiles). Light by default, dark in the operations room.
+// Shared map (Leaflet + tiles from mapTiles.js). Light by default, dark in the operations room.
 //   <MasarMap dark markers={[{ id: 'c1', lat: 30.05, lng: 31.24, kind: 'available', label: 'أحمد' }]} />
 // kind: available (green) · moving (blue, pulses) · late (red, pulses) · place (navy)
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { TILES } from './mapTiles.js';
 import { GOVERNORATES } from './governorates.js';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 
@@ -17,10 +18,7 @@ export default function MasarMap({ markers = [], center, zoom = 12, height = 420
   return (
     <div className="isolate overflow-hidden rounded-card border border-line" dir="ltr" style={{ height }}>
       <MapContainer center={start} zoom={zoom} style={{ height: '100%' }}>
-        <TileLayer
-          url={`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        />
+        <TileLayer url={TILES.url} attribution={TILES.attribution} className={dark ? 'masar-tiles-dark' : ''} />
         {markers.map((m) => (
           <Marker key={m.id} position={[m.lat, m.lng]} icon={icons[m.kind] || icons.place} title={m.label}>
             {m.label && <Popup><div dir="rtl">{m.label}</div></Popup>}

@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 
 const clean = (filter) => Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined));
 const NO_ID = { projection: { _id: 0 } };
-const COLLECTIONS = ['users', 'merchants', 'couriers', 'orders', 'courier_applications', 'vehicle_requests', 'complaints', 'ratings', 'ledger'];
+const COLLECTIONS = ['users', 'merchants', 'couriers', 'orders', 'courier_applications', 'vehicle_requests', 'complaints', 'ratings', 'ledger', 'products', 'support_threads', 'support_messages'];
 
 export function createMongoStore(uri) {
   let db;
@@ -18,6 +18,9 @@ export function createMongoStore(uri) {
       await c('orders').createIndex({ merchantId: 1, status: 1, updatedAt: -1 });
       await c('orders').createIndex({ trackingToken: 1 }, { unique: true, sparse: true });
       await c('orders').createIndex({ governorate: 1, status: 1 });
+      await c('products').createIndex({ merchantId: 1, active: 1 });
+      await c('support_threads').createIndex({ merchantId: 1, updatedAt: -1 });
+      await c('support_messages').createIndex({ merchantId: 1, createdAt: 1 });
       await c('ledger').createIndex({ courierId: 1, createdAt: -1 });
       await c('ledger').createIndex({ merchantId: 1, createdAt: -1 });
     },

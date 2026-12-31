@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { api, session } from './shared/api.js';
 import Login from './shared/Login.jsx';
 import MerchantDashboard from './pages/merchant/MerchantDashboard.jsx';
+import ProductsPage from './pages/merchant/ProductsPage.jsx';
 import SignUp from './pages/merchant/SignUp.jsx';
 import Pricing from './pages/merchant/Pricing.jsx';
 import CourierApp from './pages/courier/CourierApp.jsx';
@@ -11,12 +12,13 @@ import CustomerTracking from './pages/customer/CustomerTracking.jsx';
 import RequestVehicle from './pages/customer/RequestVehicle.jsx';
 import Complaint from './pages/customer/Complaint.jsx';
 import OperationsDashboard from './pages/operations/OperationsDashboard.jsx';
+import SupportInbox from './pages/operations/SupportInbox.jsx';
 import AdminQueues from './pages/operations/AdminQueues.jsx';
 
 const ROLE = { merchant: 'التجار', courier: 'المناديب', admin: 'العمليات' };
 const LINKS = {
-  merchant: [['/merchant', 'bi-grid', 'لوحة التاجر'], ['/pricing', 'bi-box-seam', 'الباقات'], ['/complaints/new', 'bi-chat-left-text', 'الشكاوى']],
-  admin: [['/ops', 'bi-broadcast', 'غرفة العمليات'], ['/ops/queues', 'bi-inboxes', 'طلبات محتاجة قرار']],
+  merchant: [['/merchant', 'bi-grid', 'لوحة التاجر'], ['/pricing', 'bi-box-seam', 'الباقات'], ['/merchant/products', 'bi-shop', 'المنتجات']],
+  admin: [['/ops', 'bi-broadcast', 'غرفة العمليات'], ['/ops/queues', 'bi-inboxes', 'طلبات محتاجة قرار'], ['/ops/messages', 'bi-chat-dots', 'الرسايل والشكاوى']],
 };
 
 // Sends signed-out users to /login and wrong roles to their own home.
@@ -86,9 +88,11 @@ export default function App() {
           <Route path="/complaints/new" element={<Complaint />} />
           {/* Signed-in pages */}
           <Route path="/merchant" element={<RequireRole roles={['merchant']}><MerchantDashboard /></RequireRole>} />
+          <Route path="/merchant/products" element={<RequireRole roles={['merchant']}><ProductsPage /></RequireRole>} />
           <Route path="/courier" element={<RequireRole roles={['courier']}><CourierApp /></RequireRole>} />
           <Route path="/ops" element={<RequireRole roles={['admin']}><OperationsDashboard /></RequireRole>} />
           <Route path="/ops/queues" element={<RequireRole roles={['admin']}><AdminQueues /></RequireRole>} />
+          <Route path="/ops/messages" element={<RequireRole roles={['admin']}><SupportInbox /></RequireRole>} />
           <Route path="*" element={<p>الصفحة مش موجودة</p>} />
         </Routes>
       </Frame>
