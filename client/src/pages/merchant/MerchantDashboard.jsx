@@ -1,26 +1,113 @@
 // OWNER: Member 1 — Merchant Dashboard (branch: feature/merchant-dashboard)
-// Starter page: lists orders. TODO (Member 1): build the create-order form -> api.createOrder().
+// Layout from docs/design/merchant.png: cards + plan usage + orders on the right, new-order form on the left.
+// Two views: الطلبات (default) and الشكاوى (?view=complaints), plus "راسل العمليات" from any view.
+import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useOrders } from '../../shared/useOrders.js';
-import StatusBadge from '../../shared/StatusBadge.jsx';
+import KpiCards from './KpiCards.jsx';
+import OrdersTable from './OrdersTable.jsx';
+import PlanUsage from './PlanUsage.jsx';
+import StatusChart from './StatusChart.jsx';
+import NewOrderForm from './NewOrderForm.jsx';
+import { dashboardNumbers, platformCut } from './orderStats.js';
+import { useMerchantAccount } from './useMerchantAccount.js';
+import { friendlyError } from './friendlyError.js';
+import ComplaintsPanel from './ComplaintsPanel.jsx';
+import OpsChat from './OpsChat.jsx';
+
+const VIEWS = [
+  { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
+  { id: 'complaints', label: 'الشكاوى', icon: 'bi-chat-left-text' },
+];
+
+const POLL_MS = 15000; // new orders and status changes show up without a reload
 
 export default function MerchantDashboard() {
-  const merchantId = undefined; // the API scopes orders to the signed-in merchant
-  const { orders, loading, error, refresh } = useOrders({ merchantId });
+  // The API scopes orders to the signed-in merchant, so no merchantId is needed.
+  const { orders, loading, error, refresh } = useOrders({}, POLL_MS);
+  const account = useMerchantAccount();
+  const numbers = dashboardNumbers(orders);
+  const problem = error || account.error; // shown once at the top, in Arabic
+  const noOrders = !!error && orders.length === 0; // a failed poll keeps the last orders on screen
+  const retry = () => { refresh(); account.refresh(); };
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'complaints' ? 'complaints' : 'orders';
+  const [chatOpen, setChatOpen] = useState(false);
+  const closeChat = useCallback(() => setChatOpen(false), []); // stable, so the chat's Escape listener isn't re-added each render
 
   return (
-    <section>
-      <h1>Merchant Dashboard</h1>
-      <p className="hint">TODO: Create-order form (customerName, customerPhone, customerPhoneAlt, address, amount, location).</p>
-      <button onClick={refresh}>Refresh</button>
-      {loading && <p>Loading…</p>}
-      {error && <p className="error">{error}</p>}
-      <ul className="list">
-        {orders.map((o) => (
-          <li key={o.id}>
-            <strong>{o.id}</strong> — {o.customerName} — {o.amount} SAR <StatusBadge status={o.status} />
-          </li>
+    // minmax(0,1fr) everywhere: a wide table scrolls inside its card instead of widening the page on phones
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1>أهلاً{account.merchant ? `، ${account.merchant.name}` : ''}</h1>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-masar-outline" onClick={() => setChatOpen(true)} aria-haspopup="dialog">
+            <i className="bi bi-chat-dots" aria-hidden="true" />راسل العمليات
+          </button>
+          {/* Below xl the form sits under the orders: jump straight to it */}
+          <a href="#new-order" className={`btn btn-masar-primary xl:hidden ${view === 'orders' ? '' : 'hidden'}`}>
+            <i className="bi bi-plus-lg" aria-hidden="true" />طلب جديد
+          </a>
+          <button type="button" className="btn btn-masar-outline" onClick={() => { refresh(); account.refresh(); }}>
+            <i className="bi bi-arrow-clockwise" aria-hidden="true" />تحديث
+          </button>
+        </div>
+      </header>
+
+      {problem && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-danger bg-danger-soft p-3 text-danger" role="alert">
+          <span>{friendlyError(problem)}</span>
+          <button type="button" className="btn btn-masar-outline min-h-9 bg-card" onClick={retry}>جرّب تاني</button>
+        </div>
+      )}
+
+      <nav className="flex gap-1 rounded-btn bg-card p-1 shadow-sm justify-self-start" aria-label="أقسام لوحة التاجر">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            aria-current={view === v.id ? 'page' : undefined}
+            className={`btn min-h-9 ${view === v.id ? 'btn-masar-primary' : 'text-muted hover:text-ink'}`}
+            onClick={() => setParams(v.id === 'orders' ? {} : { view: v.id })}
+          >
+            <i className={`bi ${v.icon}`} aria-hidden="true" />{v.label}
+          </button>
         ))}
-      </ul>
-    </section>
+      </nav>
+
+      {view === 'complaints' && <ComplaintsPanel orders={orders} />}
+
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] ${view === 'orders' ? '' : 'hidden'}`}>
+        {/* Right column (RTL): numbers and orders */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+          <KpiCards
+            numbers={numbers}
+            balance={account.balance}
+            cut={platformCut(orders)}
+            commissionPct={account.commissionPct}
+            loading={loading || account.loading}
+            failed={noOrders}
+          />
+          <PlanUsage usage={account.merchant?.usage} />
+          <StatusChart orders={orders} loading={loading} failed={noOrders} />
+
+          <OrdersTable
+            orders={orders}
+            loading={loading}
+            error={error}
+            onChange={refresh}
+            merchantName={account.merchant?.name}
+            sla={account.sla}
+          />
+        </div>
+
+        {/* Left column (RTL): new order form */}
+        <aside id="new-order" className="card scroll-mt-4 p-4 xl:sticky xl:top-6">
+          <NewOrderForm merchant={account.merchant} onCreated={() => { refresh(); account.refresh(); }} />
+        </aside>
+      </div>
+
+      <OpsChat open={chatOpen} onClose={closeChat} orders={orders} />
+    </div>
   );
 }
