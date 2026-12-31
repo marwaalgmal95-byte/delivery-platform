@@ -2,7 +2,8 @@
 // Layout from docs/design/merchant.png: cards + plan usage + orders on the right, new-order form on the left.
 // Two views: الطلبات (default) and الشكاوى (?view=complaints), plus "راسل العمليات" from any view.
 import { useCallback, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { formatDate, formatMoney } from '../../shared/format.js';
 import { useOrders } from '../../shared/useOrders.js';
 import KpiCards from './KpiCards.jsx';
 import OrdersTable from './OrdersTable.jsx';
@@ -15,6 +16,7 @@ import { friendlyError } from './friendlyError.js';
 import ComplaintsPanel from './ComplaintsPanel.jsx';
 import { useSupport } from '../../shared/support.jsx';
 import OpsChat from './OpsChat.jsx';
+import SuccessAlert from './SuccessAlert.jsx';
 
 const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
@@ -36,10 +38,23 @@ export default function MerchantDashboard() {
   const support = useSupport(20000);
   const [chatOpen, setChatOpen] = useState(false);
   const closeChat = useCallback(() => setChatOpen(false), []); // stable, so the chat's Escape listener isn't re-added each render
+  // Checkout (Checkout.jsx) comes back here with { paid } in the router state: show it once, then clear it
+  // so a reload or Back doesn't show it again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const paid = location.state?.paid;
+  const closePaid = useCallback(() => navigate(`${location.pathname}${location.search}`, { replace: true, state: null }), [navigate, location.pathname, location.search]);
 
   return (
     // minmax(0,1fr) everywhere: a wide table scrolls inside its card instead of widening the page on phones
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {paid && (
+        <SuccessAlert title={`باقة ${paid.plan} اتفعّلت`} onClose={closePaid}>
+          {paid.amount > 0 && <p>دفعت <b className="text-ink" dir="ltr">{formatMoney(paid.amount)}</b>{paid.method ? ` بـ ${paid.method}` : ''}.</p>}
+          <p>بتتجدد يوم <span dir="ltr">{formatDate(paid.renewsAt).split(',')[0]}</span>.</p>
+        </SuccessAlert>
+      )}
+
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>أهلاً{account.merchant ? `، ${account.merchant.name}` : ''}</h1>
         <div className="flex flex-wrap gap-2">
