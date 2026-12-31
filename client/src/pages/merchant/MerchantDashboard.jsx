@@ -1,6 +1,7 @@
 // OWNER: Member 1 — Merchant Dashboard (branch: feature/merchant-dashboard)
 // Layout from docs/design/merchant.png: cards + plan usage + orders on the right, new-order form on the left.
-// Two views: الطلبات (default) and الشكاوى (?view=complaints), plus "راسل العمليات" from any view.
+// Views: الطلبات (default), الشكاوى (?view=complaints) and تقييمي (?view=rating), plus "راسل العمليات"
+// from any view. ?order=<id> shows one order (or «الطلب مش موجود»).
 import { useCallback, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatDate, formatMoney } from '../../shared/format.js';
@@ -16,12 +17,16 @@ import { friendlyError } from './friendlyError.js';
 import ComplaintsPanel from './ComplaintsPanel.jsx';
 import { useSupport } from '../../shared/support.jsx';
 import OpsChat from './OpsChat.jsx';
+import OrderDetails from './OrderDetails.jsx';
+import RatingPage from './RatingPage.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
 
 const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
   { id: 'complaints', label: 'الشكاوى', icon: 'bi-chat-left-text' },
+  { id: 'rating', label: 'تقييمي', icon: 'bi-star' },
 ];
+const VIEW_IDS = new Set(VIEWS.map((v) => v.id));
 
 const POLL_MS = 15000; // new orders and status changes show up without a reload
 
@@ -34,7 +39,8 @@ export default function MerchantDashboard() {
   const noOrders = !!error && orders.length === 0; // a failed poll keeps the last orders on screen
   const retry = () => { refresh(); account.refresh(); };
   const [params, setParams] = useSearchParams();
-  const view = params.get('view') === 'complaints' ? 'complaints' : 'orders';
+  const view = VIEW_IDS.has(params.get('view')) ? params.get('view') : 'orders';
+  const orderId = params.get('order');
   const support = useSupport(20000);
   const [chatOpen, setChatOpen] = useState(false);
   const closeChat = useCallback(() => setChatOpen(false), []); // stable, so the chat's Escape listener isn't re-added each render
@@ -55,6 +61,10 @@ export default function MerchantDashboard() {
         </SuccessAlert>
       )}
 
+      {orderId ? (
+        <OrderDetails key={orderId} orderId={orderId} merchantName={account.merchant?.name} sla={account.sla} onChat={() => setChatOpen(true)} />
+      ) : (
+        <>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>أهلاً{account.merchant ? `، ${account.merchant.name}` : ''}</h1>
         <div className="flex flex-wrap gap-2">
@@ -94,6 +104,7 @@ export default function MerchantDashboard() {
       </nav>
 
       {view === 'complaints' && <ComplaintsPanel orders={orders} />}
+      {view === 'rating' && <RatingPage />}
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] ${view === 'orders' ? '' : 'hidden'}`}>
         {/* Right column (RTL): numbers and orders */}
@@ -124,6 +135,8 @@ export default function MerchantDashboard() {
           <NewOrderForm merchant={account.merchant} onCreated={() => { refresh(); account.refresh(); }} />
         </aside>
       </div>
+        </>
+      )}
 
       <OpsChat open={chatOpen} onClose={closeChat} orders={orders} support={support} />
     </div>

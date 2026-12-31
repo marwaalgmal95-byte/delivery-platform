@@ -2,8 +2,8 @@
 // (those stay the source of truth); its feature list is English, so the extras are written here.
 export const PLAN_COPY = {
   STARTER: { name: 'البداية', tagline: 'للتاجر اللي لسه بيجرّب التوصيل', extras: ['لينك تتبع مباشر لعميلك', 'دعم بالإيميل'] },
-  GROWTH: { name: 'النمو', tagline: 'لمحل شغّال كل يوم', extras: ['أولوية عند المناديب', 'تقارير عن طلباتك'], recommended: true },
-  BUSINESS: { name: 'الأعمال', tagline: 'لحجم كبير من غير ما تعدّ طلباتك', extras: ['أولوية عند المناديب', 'تقارير فورية عن الطلبات وآراء العملاء', 'دعم مخصص ليك'] },
+  GROWTH: { name: 'النمو', tagline: 'لمحل شغّال كل يوم', extras: ['تقارير عن طلباتك', 'دعم بالإيميل'], recommended: true },
+  BUSINESS: { name: 'الأعمال', tagline: 'لحجم كبير من غير ما تعدّ طلباتك', extras: ['تقارير فورية عن الطلبات وآراء العملاء', 'دعم مخصص ليك'] },
   FLEET: { name: 'الأسطول', tagline: 'للشركات: مناديب شغّالين لك لوحدك', extras: ['مناديب مخصصين لشركتك', 'عقد شهري', 'متابعة من لوحة العمليات'] },
 };
 
