@@ -44,7 +44,7 @@ function Usage({ usage, blocked }) {
   );
 }
 
-// Product returns count toward the plan, courier returns shouldn't (needs the server's returnFault, proposed).
+// Product returns count toward the plan, courier returns don't (order.returnFault, set by operations).
 function MonthReturns({ split }) {
   if (!split.total) return null;
   return (
@@ -54,10 +54,11 @@ function MonthReturns({ split }) {
         <>
           <p className="flex flex-wrap justify-between gap-2"><span>بسبب المنتج</span><span>{split.product} · <span className="text-danger">اتحسبت من باقتك</span></span></p>
           <p className="flex flex-wrap justify-between gap-2"><span>بسبب المندوب</span><span>{split.courier} · <span className="text-success">مااتحسبتش</span></span></p>
+          {split.customer > 0 && <p className="flex flex-wrap justify-between gap-2"><span>بسبب العميل</span><span>{split.customer} · <span className="text-muted">اتحسبت من باقتك</span></span></p>}
           {split.undecided > 0 && <p className="masar-meta">{split.undecided} لسه العمليات ماحددتش سببها.</p>}
         </>
       ) : (
-        <p className="masar-meta">المرتجعات بتتحسب من طلبات باقتك زي أي طلب.</p>
+        <p className="masar-meta">العمليات لسه بتحدد سبب المرتجع. لو السبب المندوب، مش هيتحسب من باقتك.</p>
       )}
     </div>
   );

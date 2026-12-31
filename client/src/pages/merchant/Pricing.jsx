@@ -1,20 +1,17 @@
 // OWNER: Member 1 — Merchant (branch: feature/merchant-pricing)
 // /pricing: the merchant's subscription, usage and return policy on top, then the four plans as cards.
 // Open to visitors too (only the cards, which send them to sign up).
-// Choosing a plan opens a confirm dialog, then the checkout page (?checkout=<planId>&couriers=N) with a
+// Choosing a plan opens a confirm dialog, then the checkout page (/merchant/checkout?plan=<planId>&couriers=N) with a
 // simulated payment, which ends on the merchant dashboard. Cancelling has its own dialog.
 // Under the cards: a detailed comparison table and a short FAQ.
 import { useCallback, useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
 import CancelPlanDialog from './CancelPlanDialog.jsx';
-import Checkout from './Checkout.jsx';
 import ChoosePlanDialog from './ChoosePlanDialog.jsx';
 import { friendlyError } from './friendlyError.js';
 import { orderVolume, returnsSplit } from './planMath.js';
 import PlanCard from './PlanCard.jsx';
 import PlanCompare from './PlanCompare.jsx';
 import PlanFaq from './PlanFaq.jsx';
-import { FLEET_MAX, FLEET_MIN } from './planCopy.js';
 import ReturnPolicy from './ReturnPolicy.jsx';
 import SubscriptionCard from './SubscriptionCard.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
@@ -47,8 +44,6 @@ export default function Pricing() {
   const [cancelled, setCancelled] = useState(false); // shows the alert after cancelling
   const closeAlert = useCallback(() => setCancelled(false), []);
   const afterCancel = useCallback(() => { setCancelling(false); setCancelled(true); refresh(); }, [refresh]);
-  const [params] = useSearchParams();
-  const checkoutId = params.get('checkout');
 
   // What the button on each card does for a signed-in merchant.
   function choice(plan) {
@@ -56,15 +51,6 @@ export default function Pricing() {
     if (blocked) return { onChoose: () => setChoosing(plan), chooseLabel: 'فعّل الباقة تاني' };
     if (plan.id === 'FLEET' && fleetCount !== myCouriers) return { onChoose: () => setChoosing(plan), chooseLabel: 'حدّث عدد المناديب' };
     return {};
-  }
-
-  if (checkoutId) {
-    if (!isMerchant) return <Navigate to="/signup" replace />;
-    if (loading && !merchant) return <div className="card h-96 animate-pulse bg-line/40" aria-busy="true" />;
-    const plan = plans.find((p) => p.id === checkoutId);
-    if (!plan || !merchant) return <Navigate to="/pricing" replace />;
-    const n = Math.min(FLEET_MAX, Math.max(FLEET_MIN, parseInt(params.get('couriers'), 10) || myCouriers || 1));
-    return <Checkout key={plan.id} plan={plan} merchant={merchant} couriers={n} />;
   }
 
   return (

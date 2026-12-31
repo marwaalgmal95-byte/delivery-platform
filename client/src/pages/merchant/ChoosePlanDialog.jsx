@@ -31,7 +31,7 @@ export default function ChoosePlanDialog({ plan, current, subscription, usage, c
   const overLimit = plan.monthlyOrderLimit !== null && used >= plan.monthlyOrderLimit;
   const name = copyFor(plan).name;
 
-  const toCheckout = () => { onClose(); navigate(`/pricing?checkout=${plan.id}${fleet ? `&couriers=${couriers}` : ''}`); };
+  const toCheckout = () => { onClose(); navigate(`/merchant/checkout?plan=${plan.id}${fleet ? `&couriers=${couriers}` : ''}`); };
 
   return (
     <Modal title={sameFleet ? 'تحديث عدد المناديب' : `الاشتراك في باقة ${name}`} onClose={onClose}>

@@ -57,6 +57,23 @@ function withTimeout(promise, ms = TIMEOUT_MS) {
   });
 }
 
+/* صفّارة قصيرة من غير ملف صوت. المتصفح ممكن يمنعها قبل أول ضغطة. */
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.15;
+    osc.frequency.value = 880;
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+    osc.onended = () => ctx.close();
+  } catch {
+    /* من غير صوت */
+  }
+}
+
 /* المسافة بالخط المستقيم بين نقطتين (كم) — تقريب لكيلومتر واحد عشري */
 function distanceKm(a, b) {
   if (!a || !b || a.lat == null || b.lat == null) return null;
@@ -114,6 +131,9 @@ function shortId(id) {
   const clean = String(id || "").replace(/^ord-/, "");
   return clean.length > 8 ? clean.slice(-6) : clean;
 }
+
+/* الكاش اللي المندوب بياخده من العميل: تمن الطلب + مصاريف التوصيل */
+const collectAmount = (o) => Math.round(((o.amount || 0) + (o.deliveryFee || 0)) * 100) / 100;
 
 const VEHICLE = {
   bicycle: "دراجة",
@@ -388,6 +408,16 @@ function RouteMap({ order, courier, large = false }) {
     });
   }
 
+  if (order?.pickup?.location?.lat != null && order.status !== "IN_DELIVERY") {
+    markers.push({
+      id: "pickup",
+      lat: order.pickup.location.lat,
+      lng: order.pickup.location.lng,
+      kind: "available",
+      label: "الاستلام: " + order.pickup.name,
+    });
+  }
+
   if (order?.location?.lat != null) {
     markers.push({
       id: "order",
@@ -546,25 +576,24 @@ function OrdersScreen({
   onAccept,
   onReject,
   activeOrder,
+  onConfirm,
+  onRelease,
+  onDelay,
   onStartDelivery,
   onDeliver,
   onReturn,
   busyId,
   secondsLeft,
   hasDeadline,
+  needsCode,
   otp,
   setOtp,
-  photoName,
-  onPhoto,
   courier,
   onRefresh,
   refreshing,
   onGoMap,
 }) {
   const km = selected ? distanceKm(courier?.location, selected.location) : null;
-
-  /* عرض العدّاد: نسبة الشريط من 60 ثانية */
-  const progress = Math.max(0, Math.min(100, (secondsLeft / 60) * 100));
 
   return (
     <div className="grid grow content-start gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -596,8 +625,19 @@ function OrdersScreen({
                   <Icon name="cash" size={15} />
                   المطلوب تحصيله
                 </span>
-                <span className="text-sm font-bold">{activeOrder.amount} ج.م</span>
+                <span className="text-sm font-bold">{collectAmount(activeOrder)} ج.م</span>
               </div>
+
+              <div className="mt-1 text-xs text-muted">
+                الطلب {activeOrder.amount} + التوصيل {activeOrder.deliveryFee || 0} ج.م
+              </div>
+
+              {activeOrder.pickup && activeOrder.status === "ASSIGNED" && (
+                <div className="mt-2 rounded-btn bg-info-soft px-3 py-2 text-xs text-navy">
+                  استلم من: <b>{activeOrder.pickup.name}</b>
+                  {activeOrder.pickup.address ? " — " + activeOrder.pickup.address : ""}
+                </div>
+              )}
 
               {activeOrder.customerPhone && (
                 <a
@@ -616,7 +656,24 @@ function OrdersScreen({
               )}
 
               <div className="mt-auto pt-4">
-                {activeOrder.status === "ASSIGNED" && (
+                {hasDeadline && (
+                  <div className="mb-2 rounded-btn bg-warning-soft p-3 text-navy">
+                    <div className="mb-2 text-xs font-semibold" role="timer">
+                      الطلب اتبعتلك تلقائي — أكّده خلال {secondsLeft} ثانية وإلا هيروح لمندوب تاني.
+                    </div>
+                    <Button
+                      variant="success"
+                      className="w-full"
+                      onClick={() => onConfirm(activeOrder)}
+                      disabled={busyId === activeOrder.id}
+                    >
+                      <Icon name="check" size={15} />
+                      {busyId === activeOrder.id ? "بيتأكد..." : "أكّد استلام الطلب"}
+                    </Button>
+                  </div>
+                )}
+
+                {activeOrder.status === "ASSIGNED" && !hasDeadline && (
                   <Button
                     variant="primary"
                     className="w-full"
@@ -631,7 +688,7 @@ function OrdersScreen({
                 {activeOrder.status !== "ASSIGNED" && (
                   <div className="flex flex-col gap-2">
                     {/* كود التسليم: بيظهر بس لو الطلب بيطلبه */}
-                    {activeOrder.requireDeliveryCode && (
+                    {needsCode && (
                       <input
                         className="h-10 w-full rounded-btn border border-line bg-page px-3 py-1.5 text-sm outline-none transition-shadow focus:border-primary focus:ring-[3px] focus:ring-info-soft"
                         type="text"
@@ -644,36 +701,42 @@ function OrdersScreen({
                       />
                     )}
 
-                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-btn border border-dashed border-line bg-page p-2.5 text-xs text-muted">
-                      <Icon name="camera" size={15} />
-                      {photoName ? (
-                        <span className="truncate text-success">
-                          اترفعت: {photoName}
-                        </span>
-                      ) : (
-                        <span>ارفع صورة إثبات التسليم</span>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => onPhoto(e.target.files?.[0] || null)}
-                      />
-                    </label>
-
                     <Button
                       variant="success"
                       className="w-full"
                       onClick={() => onDeliver(activeOrder)}
                       disabled={
                         busyId === activeOrder.id ||
-                        (activeOrder.requireDeliveryCode && otp.length < 4)
+                        (needsCode && otp.length < 4)
                       }
                     >
                       <Icon name="check" size={15} />
                       {busyId === activeOrder.id ? "بيتحدث..." : "تم التسليم"}
                     </Button>
                   </div>
+                )}
+
+                {activeOrder.status === "ASSIGNED" && (
+                  <button
+                    type="button"
+                    className="mt-2 w-full py-2 text-xs font-semibold text-muted underline"
+                    disabled={busyId === activeOrder.id}
+                    onClick={() => onRelease(activeOrder)}
+                  >
+                    مش هقدر أوصّله — رجّعه للقايمة
+                  </button>
+                )}
+
+                {activeOrder.status === "IN_DELIVERY" && (
+                  <Button
+                    variant="outline"
+                    className="mt-2 w-full"
+                    onClick={() => onDelay(activeOrder)}
+                    disabled={busyId === activeOrder.id}
+                  >
+                    <Icon name="clock" size={14} />
+                    هتأخر على العميل
+                  </Button>
                 )}
 
                 {/* الإرجاع متاح بعد الاستلام بس (IN_DELIVERY / DELAYED) */}
@@ -755,7 +818,7 @@ function OrdersScreen({
                       </span>
 
                       <span className="shrink-0 text-end">
-                        <span className="block text-[13px] font-bold">{o.amount} ج.م</span>
+                        <span className="block text-[13px] font-bold">{collectAmount(o)} ج.م</span>
                         <span className={"block text-xs " + (isSel ? "text-navy/70" : "text-muted")}>
                           {rowKm == null ? "—" : rowKm + " كم"}
                         </span>
@@ -785,44 +848,20 @@ function OrdersScreen({
             />
           ) : (
             <div className="flex grow flex-col">
-              {/* العدّاد: من respondBy لو موجود، وإلا 60 ثانية من أول ما شفت الطلب */}
-              {secondsLeft > 0 && (
-                <div className="mb-[10px]">
-                  <div className="flex items-center gap-1 text-xs text-muted">
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                      <Icon name="check" size={10} />
-                    </span>
-                    <span>
-                      قبول الطلب (<span>{secondsLeft}</span> ثانية متبقية)
-                    </span>
-                  </div>
-                  <div
-                    className="mt-[6px] h-[6px] overflow-hidden rounded-full bg-line"
-                    role="progressbar"
-                    aria-label="الوقت المتبقي لقبول الطلب"
-                    aria-valuenow={secondsLeft}
-                    aria-valuemin="0"
-                    aria-valuemax="60"
-                  >
-                    <div
-                      className={
-                        "h-full " +
-                        (hasDeadline && secondsLeft < 10
-                          ? "bg-danger"
-                          : "bg-success")
-                      }
-                      style={{ width: progress + "%" }}
-                    />
-                  </div>
-                </div>
-              )}
-
               <Point
                 kind="courier"
                 label="موقعك الحالي"
                 value={governorateName(courier?.governorate)}
                 showLine
               />
+              {selected.pickup && (
+                <Point
+                  kind="courier"
+                  label={"الاستلام من " + selected.pickup.name}
+                  value={selected.pickup.address || "—"}
+                  showLine
+                />
+              )}
               <Point kind="dropoff" label="عنوان التسليم" value={selected.address} />
 
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -852,7 +891,7 @@ function OrdersScreen({
                   المطلوب تحصيله
                 </span>
                 <span className="inline-flex items-baseline gap-[5px] text-sm font-bold">
-                  <span>{selected.amount} ج.م</span>
+                  <span>{collectAmount(selected)} ج.م</span>
                   <small className="text-xs font-medium [unicode-bidi:isolate]">
                     نقدًا (COD)
                   </small>
@@ -909,7 +948,7 @@ function OrdersScreen({
 /* ----- 4.2) شاشة الخريطة -----
    خريطة المسافة بين موقعك والعميل + الأزرار اللي بتغيّر حالة الطلب:
    ASSIGNED ← ابدأ التوصيل، IN_DELIVERY ← تم التسليم. */
-function MapScreen({ activeOrder, courier, onStartDelivery, onDeliver, onReturn, busyId, onGoOrders }) {
+function MapScreen({ needsCode, hasDeadline, activeOrder, courier, onStartDelivery, onDeliver, onReturn, busyId, onGoOrders }) {
   const km = activeOrder ? distanceKm(courier?.location, activeOrder.location) : null;
 
   /* رقم الخطوة الحالية: 0 استلام، 1 في الطريق، 2 تسليم */
@@ -984,7 +1023,12 @@ function MapScreen({ activeOrder, courier, onStartDelivery, onDeliver, onReturn,
           </div>
 
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            {activeOrder.status === "ASSIGNED" && (
+            {hasDeadline && (
+              <Button variant="success" className="flex-1" onClick={onGoOrders}>
+                أكّد الطلب الأول
+              </Button>
+            )}
+            {activeOrder.status === "ASSIGNED" && !hasDeadline && (
               <Button
                 variant="primary"
                 className="flex-1"
@@ -1000,11 +1044,11 @@ function MapScreen({ activeOrder, courier, onStartDelivery, onDeliver, onReturn,
               <Button
                 variant="success"
                 className="flex-1"
-                onClick={() => onDeliver(activeOrder)}
+                onClick={() => (needsCode ? onGoOrders() : onDeliver(activeOrder))}
                 disabled={busyId === activeOrder.id}
               >
                 <Icon name="check" size={15} />
-                {busyId === activeOrder.id ? "بيتحدث..." : "تم التسليم"}
+                {busyId === activeOrder.id ? "بيتحدث..." : needsCode ? "اكتب كود التسليم" : "تم التسليم"}
               </Button>
             )}
           </div>
@@ -1201,7 +1245,9 @@ function WalletScreen({ courier, mine, onRefresh, refreshing }) {
           </div>
 
           <div className="mt-1 text-xs text-muted">
-            بتتشال تلقائي من رسوم أول {courier?.feeCredits ?? 0} طلب — بتزيد لما يرجع طلب للتاجر.
+            {courier?.feeCredits
+              ? `أول ${courier.feeCredits} طلب جايين من غير رسوم منصة.`
+              : "مفيش رصيد دلوقتي — بيزيد 3 لما طلب يرجع للتاجر."}
           </div>
         </div>
       </section>
@@ -1239,10 +1285,12 @@ function WalletScreen({ courier, mine, onRefresh, refreshing }) {
                         "flex h-8 w-8 shrink-0 items-center justify-center rounded-full " +
                         (ok
                           ? "bg-success-soft text-success"
-                          : "bg-danger-soft text-danger")
+                          : ACTIVE_STATUSES.includes(o.status)
+                            ? "bg-info-soft text-info"
+                            : "bg-danger-soft text-danger")
                       }
                     >
-                      <Icon name={ok ? "cash" : "alert"} size={15} />
+                      <Icon name={ok ? "cash" : ACTIVE_STATUSES.includes(o.status) ? "clock" : "alert"} size={15} />
                     </span>
 
                     <div className="min-w-0 grow">
@@ -1261,10 +1309,10 @@ function WalletScreen({ courier, mine, onRefresh, refreshing }) {
                     <span className="shrink-0 text-[13px] font-bold md:w-24 md:text-end">
                       {ok ? (
                         <>
-                          {o.amount} <span className="font-semibold">ج.م</span>
+                          {collectAmount(o)} <span className="font-semibold">ج.م</span>
                         </>
                       ) : (
-                        <span className="font-semibold text-muted">مرتجع</span>
+                        <span className="font-semibold text-muted">{o.status === "RETURNED" ? "مرتجع" : o.status === "CANCELLED" ? "ملغي" : "لسه"}</span>
                       )}
                     </span>
                   </li>
@@ -1663,8 +1711,8 @@ export default function CourierApp() {
 
   /* بيانات السيرفر */
   const [courier, setCourier] = useState(null);
-  /* مهلة قبول العرض بالثواني — من /meta */
-  const [acceptSeconds, setAcceptSeconds] = useState(60);
+  /* كود التسليم مطلوب ولا لأ — من /meta */
+  const [needsCode, setNeedsCode] = useState(false);
   const [available, setAvailable] = useState([]);
   const [mine, setMine] = useState([]);
 
@@ -1677,7 +1725,6 @@ export default function CourierApp() {
   const [busyId, setBusyId] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [otp, setOtp] = useState("");
-  const [photoName, setPhotoName] = useState("");
   const [notifications, setNotifications] = useState(true);
   /* الوضع الداكن محفوظ في localStorage، فالريفريش مش بيرجّعه فاتح. */
   const [dark, setDark] = useState(() => {
@@ -1709,7 +1756,6 @@ export default function CourierApp() {
 
   /* الساعة الداخلية للعدّاد */
   const [now, setNow] = useState(() => Date.now());
-  const seenAt = useRef({});
   /* آخر إحداثيات وصلت من المتصفح — بنبعتها كل 30 ثانية */
   const lastFix = useRef(null);
   const sendingFix = useRef(false);
@@ -1818,11 +1864,11 @@ export default function CourierApp() {
   }, [phase, geoRetry]);
 
   /* ===== قراءة البيانات ===== */
-  const loadData = useCallback(async ({ initial = false } = {}) => {
+  const loadData = useCallback(async ({ initial = false, quiet = false } = {}) => {
     if (initial) {
       setPhase("loading");
       setErrorText("");
-    } else {
+    } else if (!quiet) {
       setRefreshing(true);
     }
 
@@ -1831,14 +1877,14 @@ export default function CourierApp() {
         withTimeout(api.myCourier()),
         withTimeout(api.listOrders({ scope: "available" })),
         withTimeout(api.listOrders({ scope: "mine" })),
-        /* المهلة الافتراضية للعرض بتيجي من /meta، ولو مش موجودة 60 ثانية */
+        /* إعدادات السيرفر: كود التسليم */
         withTimeout(api.meta()).catch(() => null),
       ]);
 
       setCourier(me);
       setAvailable(avail);
       setMine(mineList);
-      setAcceptSeconds(meta?.dispatch?.acceptSeconds ?? 60);
+      if (meta) setNeedsCode(Boolean(meta.requireDeliveryCode));
       setPhase("ready");
       setErrorText("");
     } catch (e) {
@@ -1853,7 +1899,7 @@ export default function CourierApp() {
       if (initial || !courier) {
         setErrorText(text);
         setPhase("error");
-      } else {
+      } else if (!quiet) {
         setNotice({ type: "error", text });
       }
     } finally {
@@ -1879,23 +1925,38 @@ export default function CourierApp() {
 
   const deliveredCount = mine.filter((o) => o.status === "DELIVERED").length;
 
-  /* أول مرة الطلب يظهر عندنا: بداية عدّاد الـ60 ثانية */
-  useEffect(() => {
-    if (selected && !seenAt.current[selected.id]) {
-      seenAt.current[selected.id] = Date.now();
-    }
-  }, [selected]);
+  /* عرض تلقائي مستني تأكيد: السيرفر بيحط respondBy على الطلب المسنود */
+  const respondBy = activeOrder?.status === "ASSIGNED" ? activeOrder.dispatch?.respondBy : null;
+  const secondsLeft = respondBy ? Math.max(0, Math.ceil((new Date(respondBy).getTime() - now) / 1000)) : 0;
+  const hasDeadline = Boolean(respondBy);
 
-  /* وقت نهاية العرض: respondBy من السيرفر، وإلا 60 ثانية من أول ما شفناه */
-  const hasDeadline = Boolean(selected?.dispatch?.respondBy);
-  const deadline = selected
-    ? hasDeadline
-      ? new Date(selected.dispatch.respondBy).getTime()
-      : (seenAt.current[selected.id] || Date.now()) + acceptSeconds * 1000
-    : null;
-  const secondsLeft = deadline
-    ? Math.min(acceptSeconds, Math.max(0, Math.ceil((deadline - now) / 1000)))
-    : 0;
+  /* تحديث تلقائي كل 20 ثانية، والشاشة ظاهرة بس */
+  const reload = useRef(null);
+  useEffect(() => {
+    reload.current = loadData;
+  });
+  useEffect(() => {
+    if (phase !== "ready") return undefined;
+    const tick = () => {
+      if (document.visibilityState === "visible") reload.current({ quiet: true });
+    };
+    const id = setInterval(tick, 20000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [phase]);
+
+  /* تنبيه صوتي لما طلب جديد يظهر (مش في أول تحميل) */
+  const knownIds = useRef(null);
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const ids = [...available.map((o) => o.id), ...(respondBy ? [activeOrder.id] : [])];
+    const fresh = knownIds.current && ids.some((id) => !knownIds.current.has(id));
+    knownIds.current = new Set([...(knownIds.current || []), ...ids]);
+    if (fresh && notifications) beep();
+  }, [phase, available, respondBy, activeOrder?.id, notifications]);
 
   /* ===== الأكشنز ===== */
   async function act(orderId, request, successText) {
@@ -1926,6 +1987,17 @@ export default function CourierApp() {
       "تم قبول الطلب — بقى في «الطلب الحالي»."
     );
 
+  const confirmOffer = (order) =>
+    act(order.id, () => withTimeout(api.confirmOrder(order.id)), "اتأكد الطلب — روح استلمه من المحل.");
+
+  const releaseOrder = (order) => {
+    if (!window.confirm("ترجّع الطلب للقايمة؟ مندوب تاني هياخده.")) return;
+    act(order.id, () => withTimeout(api.updateStatus(order.id, "CREATED", "المندوب مش هيقدر يوصّله")), "الطلب رجع للقايمة.");
+  };
+
+  const delayOrder = (order) =>
+    act(order.id, () => withTimeout(api.updateStatus(order.id, "DELAYED", "المندوب بلّغ إنه هيتأخر")), "العميل هيشوف إن الطلب اتأخر شوية.");
+
   const rejectOrder = (order) => {
     setDismissed((list) => [...list, order.id]);
     setNotice({
@@ -1942,13 +2014,14 @@ export default function CourierApp() {
       "الطلب في الطريق للعميل."
     );
 
-  const deliverOrder = (order) =>
+  const deliverOrder = (order) => {
+    if (!window.confirm("استلمت " + collectAmount(order) + " ج.م من العميل وسلّمته الطلب؟")) return;
     act(
       order.id,
-      () =>
-        withTimeout(api.updateStatus(order.id, "DELIVERED")),
+      () => withTimeout(api.updateStatus(order.id, "DELIVERED", "", needsCode ? otp : undefined)),
       "تم تسليم الطلب ✅"
-    );
+    ).then(() => setOtp(""));
+  };
 
   const returnOrder = (order, note) =>
     act(
@@ -2021,16 +2094,18 @@ export default function CourierApp() {
             onAccept={acceptOrder}
             onReject={rejectOrder}
             activeOrder={activeOrder}
+            onConfirm={confirmOffer}
+            onRelease={releaseOrder}
+            onDelay={delayOrder}
             onStartDelivery={startDelivery}
             onDeliver={deliverOrder}
             onReturn={returnOrder}
             busyId={busyId}
             secondsLeft={secondsLeft}
             hasDeadline={hasDeadline}
+            needsCode={needsCode}
             otp={otp}
             setOtp={setOtp}
-            photoName={photoName}
-            onPhoto={(file) => setPhotoName(file ? file.name : "")}
             courier={courier}
             onRefresh={() => loadData()}
             refreshing={refreshing}
@@ -2040,6 +2115,8 @@ export default function CourierApp() {
 
         {tab === "map" && (
           <MapScreen
+            needsCode={needsCode}
+            hasDeadline={hasDeadline}
             activeOrder={activeOrder}
             courier={courier}
             onStartDelivery={startDelivery}

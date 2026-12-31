@@ -317,7 +317,7 @@ export default function JoinAsCourier() {
         });
         if (mapped.confirm) delete mapped.confirm;
         setErrors(mapped);
-        setServerError("في حقول محتاجة مراجعة، شوفي تحت كل حقل.");
+        setServerError("في حقول محتاجة مراجعة، شوف تحت كل حقل.");
       } else if (e.code === "EMAIL_TAKEN") {
         setErrors({ email: "الإيميل ده متسجل قبل كده — جرّب إيميل تاني." });
       } else if (e.status) {

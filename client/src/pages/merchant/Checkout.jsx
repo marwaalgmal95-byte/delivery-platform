@@ -1,4 +1,4 @@
-// OWNER: Member 1 — Merchant. Checkout page, shown at /pricing?checkout=<planId>[&couriers=N] after the
+// OWNER: Member 1 — Merchant. Checkout page, shown at /merchant/checkout?plan=<planId>[&couriers=N] after the
 // confirm dialog: the merchant checks their details, picks a payment method, then pays.
 // Payment is SIMULATED: nothing typed here leaves the browser; only POST /merchants/me/subscription is sent.
 // On success it goes back to the merchant dashboard, which shows the success alert.

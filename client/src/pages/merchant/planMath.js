@@ -5,13 +5,14 @@ const monthStart = (now) => { const d = new Date(now); return new Date(d.getFull
 
 export const thisMonth = (orders, now) => { const since = monthStart(now); return orders.filter((o) => o.createdAt >= since); };
 
-// Returns this month, split by whose fault they were. `returnFault` ('merchant' | 'courier') is a proposed
-// server field: until it exists every return is "not decided" and still counts toward the plan.
+// Returns this month, split by whose fault they were. Operations set `returnFault`; until they do, a return is
+// "not decided" and counts toward the plan. Only courier returns are left out (merchantUsage on the server).
 export function returnsSplit(orders, now) {
   const returned = thisMonth(orders, now).filter((o) => o.status === 'RETURNED');
   const product = returned.filter((o) => o.returnFault === 'merchant').length;
   const courier = returned.filter((o) => o.returnFault === 'courier').length;
-  return { total: returned.length, product, courier, undecided: returned.length - product - courier, tracked: returned.some((o) => o.returnFault) };
+  const customer = returned.filter((o) => o.returnFault === 'customer').length;
+  return { total: returned.length, product, courier, customer, undecided: returned.length - product - courier - customer, tracked: returned.some((o) => o.returnFault) };
 }
 
 // Monthly volume and average order value from the last 30 days, for the cost estimate.
