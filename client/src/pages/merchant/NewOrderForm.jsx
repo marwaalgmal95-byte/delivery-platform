@@ -84,7 +84,7 @@ export default function NewOrderForm({ merchant, onCreated }) {
   const [quote, setQuote] = useState(null); // { deliveryFee, distanceKm, currency } | { error }
   const [quoting, setQuoting] = useState(false);
   const lastPick = useRef(0); // ignore an older quote that arrives after a newer pick
-  const catalog = useCatalog(merchant?.id);
+  const catalog = useCatalog();
   const [qty, setQty] = useState({}); // productId → how many
 
   // Products picked → amount and the line for the courier.
@@ -151,7 +151,8 @@ export default function NewOrderForm({ merchant, onCreated }) {
         customerPhone: cleanPhone(form.customerPhone),
         customerPhoneAlt: cleanPhone(form.customerPhoneAlt),
         address: form.address.trim(),
-        amount: Number(toLatin(amountValue)),
+        // Products: the server adds up the amount from the store's prices and takes the stock.
+        ...(fromProducts ? { items: picked.map((p) => ({ productId: p.id, qty: qty[p.id] })) } : { amount: Number(toLatin(amountValue)) }),
         location: location || undefined,
         notes: notesValue || undefined,
       });
@@ -159,6 +160,9 @@ export default function NewOrderForm({ merchant, onCreated }) {
       setBusy(false);
       if (err.code === 'PLAN_LIMIT_REACHED') {
         setResult({ tone: 'danger', text: 'خلصت طلبات باقتك الشهر ده.', planLimit: true });
+      } else if (err.code === 'OUT_OF_STOCK') {
+        catalog.refresh();
+        setResult({ tone: 'danger', text: `«${err.details.name}» باقي منه ${err.details.left} بس. قلّل الكمية.` });
       } else if (err.details) {
         setErrors(Object.fromEntries(Object.keys(err.details).map((k) => [k, SERVER_MSG[k] || err.details[k]])));
         setResult({ tone: 'danger', text: 'فيه خانات محتاجة تتصلّح.' });
@@ -171,6 +175,7 @@ export default function NewOrderForm({ merchant, onCreated }) {
     // The order exists now: clear the form, then try the automatic dispatch.
     setForm(EMPTY);
     setQty({});
+    if (fromProducts) catalog.refresh();
     clearLocation();
     onCreated?.(order);
     try {

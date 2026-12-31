@@ -13,6 +13,7 @@ import { dashboardNumbers, platformCut } from './orderStats.js';
 import { useMerchantAccount } from './useMerchantAccount.js';
 import { friendlyError } from './friendlyError.js';
 import ComplaintsPanel from './ComplaintsPanel.jsx';
+import { useSupport } from '../../shared/support.jsx';
 import OpsChat from './OpsChat.jsx';
 
 const VIEWS = [
@@ -32,6 +33,7 @@ export default function MerchantDashboard() {
   const retry = () => { refresh(); account.refresh(); };
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'complaints' ? 'complaints' : 'orders';
+  const support = useSupport(20000);
   const [chatOpen, setChatOpen] = useState(false);
   const closeChat = useCallback(() => setChatOpen(false), []); // stable, so the chat's Escape listener isn't re-added each render
 
@@ -43,6 +45,7 @@ export default function MerchantDashboard() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-masar-outline" onClick={() => setChatOpen(true)} aria-haspopup="dialog">
             <i className="bi bi-chat-dots" aria-hidden="true" />راسل العمليات
+            {support.unread > 0 && <span className="rounded-full bg-danger px-1.5 text-xs text-white">{support.unread}</span>}
           </button>
           {/* Below xl the form sits under the orders: jump straight to it */}
           <a href="#new-order" className={`btn btn-masar-primary xl:hidden ${view === 'orders' ? '' : 'hidden'}`}>
@@ -107,7 +110,7 @@ export default function MerchantDashboard() {
         </aside>
       </div>
 
-      <OpsChat open={chatOpen} onClose={closeChat} orders={orders} />
+      <OpsChat open={chatOpen} onClose={closeChat} orders={orders} support={support} />
     </div>
   );
 }

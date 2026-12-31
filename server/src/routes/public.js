@@ -8,7 +8,7 @@ import { config } from '../config.js';
 import { GOVERNORATE_IDS } from '../governorates.js';
 import { findTracked, deliveryCode } from '../tracking.js';
 import {
-  VEHICLE_TYPES, VEHICLE_PRICING, APPLICATION_STATUS, VEHICLE_REQUEST_STATUS, COMPLAINT_STATUS, COMPLAINT_CATEGORIES,
+  VEHICLE_TYPES, VEHICLE_PRICING, APPLICATION_STATUS, VEHICLE_REQUEST_STATUS, COMPLAINT_STATUS, COMPLAINT_CATEGORIES, COMPLAINT_FAULTS,
 } from '../constants.js';
 
 const now = () => new Date().toISOString();
@@ -156,11 +156,12 @@ export function complaintRoutes(store) {
       orderId: { type: 'string', max: 40 }, againstRole: { type: 'enum', values: ['courier', 'merchant', 'platform'], default: 'platform' },
       contactName: { type: 'string', max: 80 }, contactPhone: { type: 'phone', required: anon },
     });
-    if (b.orderId && !(await store.get('orders', b.orderId))) throw badRequest('Some fields are invalid', { orderId: 'unknown order' });
+    const order = b.orderId ? await store.get('orders', b.orderId) : null;
+    if (b.orderId && !order) throw badRequest('Some fields are invalid', { orderId: 'unknown order' });
     const t = now();
     const doc = {
       id: newId('cmp'), ...b, fromRole: anon ? 'customer' : req.auth.role, fromUserId: req.auth?.userId || null,
-      status: 'OPEN', resolution: '', createdAt: t, updatedAt: t,
+      merchantId: order?.merchantId || null, fault: null, status: 'OPEN', resolution: '', createdAt: t, updatedAt: t,
     };
     await store.insert('complaints', doc);
     res.status(201).json(doc);
@@ -173,11 +174,11 @@ export function complaintRoutes(store) {
     res.json(await store.list('complaints', { status: req.query.status }));
   }));
   r.patch('/:id', requireRole('admin'), wrap(async (req, res) => {
-    const b = check(req.body, { status: { type: 'enum', required: true, values: COMPLAINT_STATUS }, resolution: { type: 'string', max: 1000, default: '' } });
+    const b = check(req.body, { status: { type: 'enum', required: true, values: COMPLAINT_STATUS }, resolution: { type: 'string', max: 1000, default: '' }, fault: { type: 'enum', values: COMPLAINT_FAULTS } });
     const cmp = await store.get('complaints', req.params.id);
     if (!cmp) throw notFound('Complaint');
     if (['RESOLVED', 'REJECTED'].includes(b.status) && !b.resolution) throw badRequest('Some fields are invalid', { resolution: 'explain how it was handled' });
-    res.json(await store.update('complaints', cmp.id, { status: b.status, resolution: b.resolution, updatedAt: now() }));
+    res.json(await store.update('complaints', cmp.id, { status: b.status, resolution: b.resolution, ...(b.fault ? { fault: b.fault } : {}), updatedAt: now() }));
   }));
   return r;
 }

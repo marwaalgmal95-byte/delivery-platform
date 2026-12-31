@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { GOVERNORATE_IDS } from '../governorates.js';
 import { postOrder, courierCash } from '../ledger.js';
 import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispatch.js';
+import { readItems, takeStock, returnStock } from './products.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
 import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById } from '../constants.js';
 
@@ -87,7 +88,7 @@ export function orderRoutes(store) {
       customerPhoneAlt: { type: 'phone', required: true },
       address: { type: 'string', required: true, max: 200 },
       location: { type: 'location' },
-      amount: { type: 'number', required: true, min: 0 },
+      amount: { type: 'number', required: !req.body?.items, min: 0 }, // ignored when items are sent
       deliveryFee: { type: 'number', min: 0 },
       notes: { type: 'string', max: 300, default: '' },
     });
@@ -105,18 +106,20 @@ export function orderRoutes(store) {
       throw planLimit(`Your ${usage.planId} plan allows ${usage.monthlyOrderLimit} orders a month. Upgrade to continue.`, usage);
     }
 
+    const items = req.body.items ? await readItems(store, merchantId, req.body.items) : null;
     // The server sets the fee. Only operations can override it.
     const deliveryFee = req.auth.role === 'admin' && b.deliveryFee !== undefined ? round2(b.deliveryFee) : quoteDelivery(merchant, b.location).deliveryFee;
     const t = now();
     const order = {
       id: newId('ord'), merchantId, governorate: merchant.governorate, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
-      address: b.address, location: b.location || null, amount: round2(b.amount), deliveryFee, notes: b.notes,
+      address: b.address, location: b.location || null, amount: items ? items.amount : round2(b.amount), items: items ? items.lines : [], deliveryFee, notes: b.notes,
       status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null, version: 0,
       trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
       dispatch: { attempts: 0, rejectedBy: [], escalatedAt: null },
       history: [{ status: S.CREATED, at: t, by: req.auth.role, note: 'Order created' }], createdAt: t, updatedAt: t,
     };
-    await store.insert('orders', order);
+    if (items) await takeStock(store, items.lines);
+    try { await store.insert('orders', order); } catch (e) { if (items) await returnStock(store, items.lines); throw e; }
     res.status(201).json(forViewer(order, req.auth));
   }));
 
@@ -215,6 +218,8 @@ export function orderRoutes(store) {
     const updated = await store.updateWhere('orders', order.id, { status: order.status, version: order.version }, { ...patch, version: (order.version || 0) + 1 });
     if (!updated) throw conflict('This order was just changed. Refresh and try again.', null, 'ORDER_CHANGED');
     if (courierPatch) await store.update('couriers', courier.id, courierPatch);
+    // Cancelled before pick-up: back on the shelf. A returned order may be spoiled, so the merchant adds it back by hand.
+    if (b.status === S.CANCELLED) await returnStock(store, updated.items);
     await postOrder(store, updated);
     res.json(forViewer(updated, a));
   }));

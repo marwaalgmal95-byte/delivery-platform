@@ -17,6 +17,7 @@ export async function setup() {
   const as = (who) => ({
     get: (u) => request(app).get(u).set('Authorization', `Bearer ${tokens[who]}`),
     post: (u) => request(app).post(u).set('Authorization', `Bearer ${tokens[who]}`),
+    del: (u) => request(app).delete(u).set('Authorization', `Bearer ${tokens[who]}`),
     patch: (u) => request(app).patch(u).set('Authorization', `Bearer ${tokens[who]}`),
   });
   return { app, store, as, anon: request(app) };
