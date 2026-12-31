@@ -1914,7 +1914,10 @@ export default function CourierApp() {
   }, []);
 
   /* ===== المشتقات ===== */
-  const availableList = available.filter((o) => !dismissed.includes(o.id));
+  /* طلبات التجار اللي بيقبلوا المرتجع الأول */
+  const availableList = available
+    .filter((o) => !dismissed.includes(o.id))
+    .sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0));
   const selected =
     availableList.find((o) => o.id === selectedId) || availableList[0] || null;
 
