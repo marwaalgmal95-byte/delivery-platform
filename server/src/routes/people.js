@@ -66,6 +66,18 @@ export function merchantRoutes(store) {
   r.get('/me/balance', requireRole('merchant'), wrap(async (req, res) => {
     res.json({ currency: config.currency, ...(await merchantBalance(store, req.auth.merchantId)) });
   }));
+  // Customer complaints operations have reviewed. Only the ones that were the merchant's fault count against the rating.
+  // rating = 5 × (1 − merchant-fault complaints ÷ delivered orders). No names or phones: the merchant sees the outcome only.
+  r.get('/me/feedback', requireRole('merchant'), wrap(async (req, res) => {
+    const orders = await store.list('orders', { merchantId: req.auth.merchantId });
+    const ids = new Set(orders.map((o) => o.id));
+    const items = (await store.list('complaints', { status: 'RESOLVED' }))
+      .filter((c) => c.fromRole === 'customer' && c.fault && ids.has(c.orderId))
+      .map(({ id, orderId, category, message, fault, resolution, createdAt, updatedAt }) => ({ id, orderId, category, message, fault, affectsRating: fault === 'merchant', resolution, createdAt, updatedAt }));
+    const delivered = orders.filter((o) => o.status === 'DELIVERED').length;
+    const against = items.filter((c) => c.affectsRating).length;
+    res.json({ rating: delivered ? Math.max(0, Math.round(50 * (1 - against / delivered)) / 10) : null, delivered, against, items });
+  }));
   r.patch('/me', requireRole('merchant'), wrap(async (req, res) => {
     const b = check(req.body, {
       name: { type: 'string', max: 80 }, phone: { type: 'phone' }, address: { type: 'string', max: 160 },

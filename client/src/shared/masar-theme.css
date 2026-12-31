@@ -83,3 +83,6 @@
   .map-placeholder { @apply mt-4 grid h-60 place-items-center rounded-card border-2 border-dashed border-line text-muted; }
 }
 @keyframes masar-pulse { from { transform: scale(1); opacity: 0.6; } to { transform: scale(3); opacity: 0; } }
+
+/* The dark operations map: the same free tiles, recolored */
+.masar-tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
