@@ -9,6 +9,7 @@ import { useOrders } from '../../shared/useOrders.js';
 import KpiCards from './KpiCards.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PlanUsage from './PlanUsage.jsx';
+import PlanReport from './PlanReport.jsx';
 import StatusChart from './StatusChart.jsx';
 import NewOrderForm from './NewOrderForm.jsx';
 import { dashboardNumbers, paymentSplit, platformCut } from './orderStats.js';
@@ -125,6 +126,7 @@ export default function MerchantDashboard() {
             failed={noOrders}
           />
           <PlanUsage usage={account.merchant?.usage} />
+          <PlanReport orders={orders} merchant={account.merchant} loading={loading || account.loading} />
           <StatusChart orders={orders} loading={loading} failed={noOrders} />
 
           <OrdersTable
