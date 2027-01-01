@@ -153,7 +153,7 @@ For couriers, `GET /orders` and `GET /orders/:id` add `pickup: { name, address, 
 | POST | `/track/:token/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
 | POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, governorate, city?, vehicleType, experienceYears? }` | Join as a courier |
 | GET | `/vehicle-requests/pricing` | → base + per-km by vehicle | Request a vehicle |
-| POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone }` → `estimatedPrice` | Request a vehicle |
+| POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone, governorate?, pickupLocation?, dropoffLocation? }` → `estimatedPrice` | Request a vehicle |
 | POST | `/complaints` | `{ category, message, orderId?, againstRole?, contactName?, contactPhone (required when not signed in) }` | Complaints (customer, merchant, courier) |
 
 `vehicleType`: `bicycle · motorcycle · car · quarter_truck · half_truck` (vehicle requests: motorcycle and up).
@@ -166,6 +166,7 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 | GET / PATCH | `/courier-applications` · `/:id` | `{ status: APPROVED \| REJECTED, note? }` — approving creates the courier account |
 | GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution, fault? }` (resolution required to close) |
 | GET | `/vehicle-requests?status=` | couriers see OPEN ones for their vehicle + their own |
+| PATCH | `/vehicle-requests/:id/release` | the courier gives an assigned job back (ASSIGNED → OPEN) |
 | PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
 | GET | `/meta` | all enums, transitions, fees, currency (public) |
 

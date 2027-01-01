@@ -25,6 +25,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../shared/api.js";
 import StatusBadge from "../../shared/StatusBadge.jsx";
 import { governorateName } from "../../shared/governorates.js";
+import { fitView } from "../../shared/mapView.js";
 import MasarMap from "../../shared/MasarMap.jsx";
 import { sendLocation, startLocationSync } from "../../shared/locationQueue.js";
 import VehicleJobsScreen from "./VehicleJobsScreen.jsx";
@@ -440,7 +441,7 @@ function RouteMap({ order, courier, large = false }) {
     });
   }
 
-  return <MasarMap markers={markers} height={large ? "max(300px, min(60vh, 42vw))" : 180} />;
+  return <MasarMap key={order?.id} markers={markers} {...fitView(markers)} height={large ? "max(300px, min(60vh, 42vw))" : 180} />;
 }
 
 /* زرار بعرض كامل — الشكل بيتغير من variant */

@@ -24,7 +24,7 @@ const LINKS = {
 };
 
 // Pages laid out for the whole screen on a computer. The other public pages stay one readable column.
-const WIDE = { '/courier': 'max-w-[1600px] p-4 md:p-2', '/join': 'max-w-5xl p-4' };
+const WIDE = { '/courier': 'max-w-[1600px] p-4 md:p-2', '/join': 'max-w-5xl p-4', '/vehicle': 'max-w-6xl p-4' };
 
 // Sends signed-out users to /login and wrong roles to their own home.
 function RequireRole({ roles, children }) {

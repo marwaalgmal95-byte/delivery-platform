@@ -24,6 +24,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../shared/api.js";
+import { fitView } from "../../shared/mapView.js";
 import MasarMap from "../../shared/MasarMap.jsx";
 
 /* شكل الكارت في نظام مسار — نفس CARD اللي في CourierApp.jsx */
@@ -95,6 +96,8 @@ function actionErrorMessage(e) {
   const map = {
     VEHICLE_MISMATCH: "الطلب ده محتاج نوع عربية تاني — بنحدّث القايمة حالًا.",
     NOT_FOUND: "الطلب اتاخد من مندوب تاني أو اتشال من القايمة — بنحدّث حالًا.",
+    REQUEST_TAKEN: "مندوب تاني سبقك وخد الطلب — بنحدّث القايمة.",
+    OTHER_GOVERNORATE: "الطلب ده في محافظة تانية.",
     COURIER_UNAVAILABLE: "خليك «متاح للتوصيل» الأول عشان تقدر تاخد طلب.",
     CASH_LIMIT_REACHED: "وصلت لحد الكاش المسموح بيه — لازم تسوية مع العمليات الأول.",
     UNAUTHORIZED: "الجلسة خلصت — بنسجّل الدخول تاني.",
@@ -422,6 +425,7 @@ function MyJobCard({ job, price, busy, onFinish, onRelease }) {
           <div className="mt-3">
             <MasarMap
               height={170}
+              {...fitView([job.pickupLocation, job.dropoffLocation])}
               markers={[
                 {
                   id: "pickup",
@@ -561,9 +565,8 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
   }, []);
 
   useEffect(() => {
-    load({ quiet: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    load();
+  }, [load]);
 
   /* تحديث كل 30 ثانية والشاشة ظاهرة — نفس قاعدة شاشة الطلبات */
   useEffect(() => {
@@ -610,6 +613,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
       await request();
       await load({ quiet: true });
       if (successText) onNotice?.({ type: "success", text: successText });
+      return true;
     } catch (e) {
       if (e.status === 401) {
         window.location.assign("/login/courier");
@@ -617,6 +621,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
         onNotice?.({ type: "error", text: actionErrorMessage(e) });
         await load({ quiet: true });
       }
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -629,7 +634,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
     if (!ok) return;
 
     act(job, () => api.takeVehicleJob(job.id), "الطلب بقى معاك — بيانات العميل ظهرت تحت.")
-      .then(() => setTab("mine"));
+      .then((ok) => ok && setTab("mine"));
   };
 
   const finish = (job) => {
@@ -798,7 +803,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
             </div>
           </section>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {open.map((job) => (
               <OpenJobCard
                 key={job.id}
@@ -827,7 +832,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
           </div>
         </section>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {active.map((job) => (
             <MyJobCard
               key={job.id}

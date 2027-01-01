@@ -134,12 +134,16 @@ export function vehicleRoutes(store) {
   r.patch('/:id/assign', requireRole('admin', 'courier'), wrap(async (req, res) => {
     const v = await store.get('vehicle_requests', req.params.id);
     if (!v) throw notFound('Vehicle request');
-    if (v.status !== 'OPEN') throw conflict(`Request is ${v.status}`);
+    if (v.status !== 'OPEN') throw conflict(`Request is ${v.status}`, null, 'REQUEST_TAKEN');
     const courierId = req.auth.role === 'courier' ? req.auth.courierId : req.body?.courierId;
     const c = courierId && await store.get('couriers', courierId);
     if (!c) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (c.vehicleType !== v.vehicleType) throw conflict(`This request needs a ${v.vehicleType}`, null, 'VEHICLE_MISMATCH');
-    res.json(await store.update('vehicle_requests', v.id, { courierId, status: 'ASSIGNED', updatedAt: now() }));
+    if (v.governorate && c.governorate !== v.governorate) throw conflict('This request is in another governorate', null, 'OTHER_GOVERNORATE');
+    // Only succeeds while it is still open, so two couriers can never take the same job.
+    const taken = await store.updateWhere('vehicle_requests', v.id, { status: 'OPEN' }, { courierId, status: 'ASSIGNED', updatedAt: now() });
+    if (!taken) throw conflict('Another courier already took this request', null, 'REQUEST_TAKEN');
+    res.json(taken);
   }));
   // The courier cannot do the job after all: it goes back to the pool (ASSIGNED -> OPEN).
   r.patch('/:id/release', requireRole('admin', 'courier'), wrap(async (req, res) => {

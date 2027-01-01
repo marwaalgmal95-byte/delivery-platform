@@ -153,6 +153,16 @@ test('vehicle requests: price estimate, courier with matching vehicle takes it, 
   await as('c1').patch(`/api/vehicle-requests/${v.id}/assign`).expect(409); // c1 rides a motorcycle
   assert.ok((await as('c2').get('/api/vehicle-requests').expect(200)).body.some((x) => x.id === v.id));
   await as('c2').patch(`/api/vehicle-requests/${v.id}/assign`).expect(200);
+  await as('c2').patch(`/api/vehicle-requests/${v.id}/assign`).expect(409); // already taken
+  // The phone shows only once the job is the courier's; giving it back hides it again
+  assert.equal((await as('c2').get('/api/vehicle-requests')).body.find((x) => x.id === v.id).contactPhone, '01011112222');
+  await as('c1').patch(`/api/vehicle-requests/${v.id}/release`).expect(403);
+  await as('c2').patch(`/api/vehicle-requests/${v.id}/release`).expect(200);
+  assert.equal((await as('c2').get('/api/vehicle-requests')).body.find((x) => x.id === v.id).contactPhone, null);
+  const far = (await anon.post('/api/vehicle-requests').send({ governorate: 'LUXOR', vehicleType: 'car', pickupAddress: 'A', dropoffAddress: 'B', distanceKm: 5, scheduledAt: '2026-12-30T09:00:00Z', cargoDescription: 'boxes', contactName: 'Hany', contactPhone: '01011112222' }).expect(201)).body;
+  await as('c2').patch(`/api/vehicle-requests/${far.id}/assign`).expect(409); // another governorate
+  const both = await Promise.all([1, 2].map(() => as('c2').patch(`/api/vehicle-requests/${v.id}/assign`)));
+  assert.deepEqual(both.map((x) => x.status).sort(), [200, 409]);
   await as('c1').patch(`/api/vehicle-requests/${v.id}/status`).send({ status: 'COMPLETED' }).expect(403);
   assert.equal((await as('c2').patch(`/api/vehicle-requests/${v.id}/status`).send({ status: 'COMPLETED' }).expect(200)).body.status, 'COMPLETED');
 });

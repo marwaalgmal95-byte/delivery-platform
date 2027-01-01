@@ -25,7 +25,9 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import { api } from "../../shared/api.js";
+import { latinDigits } from "../../shared/AuthShell.jsx";
 import { GOVERNORATES, governorateName } from "../../shared/governorates.js";
+import { OSM_TILES } from "../../shared/mapTiles.js";
 
 /* ---------- الثوابت ---------- */
 
@@ -240,7 +242,7 @@ function PickMap({ governorate, pickup, dropoff, active, onPick, onMove }) {
     <div
       className="isolate overflow-hidden rounded-btn border border-line"
       dir="ltr"
-      style={{ height: 240 }}
+      style={{ height: "max(240px, min(45vh, 420px))" }}
     >
       <MapContainer
         key={governorate}
@@ -249,9 +251,9 @@ function PickMap({ governorate, pickup, dropoff, active, onPick, onMove }) {
         style={{ height: "100%", cursor: "crosshair" }}
       >
         <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url={OSM_TILES.url}
           maxZoom={19}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          attribution={OSM_TILES.attribution}
         />
 
         <ClickToPick onPick={onPick} />
@@ -400,7 +402,7 @@ export default function RequestVehicle() {
 
     if (form.contactName.trim().length < 3) e.contactName = "اكتب اسمك بالكامل.";
 
-    const phone = form.contactPhone.replace(/\s/g, "");
+    const phone = latinDigits(form.contactPhone).replace(/[\s-]/g, "");
     if (!phone) e.contactPhone = "رقم الموبايل مطلوب.";
     else if (!PHONE_RE.test(phone)) e.contactPhone = "الرقم لازم يكون أرقام بس (٨–١٥ رقم).";
 
@@ -430,7 +432,7 @@ export default function RequestVehicle() {
       scheduledAt: new Date(form.scheduledAt).toISOString(),
       cargoDescription: form.cargoDescription.trim(),
       contactName: form.contactName.trim(),
-      contactPhone: form.contactPhone.replace(/\s/g, ""),
+      contactPhone: latinDigits(form.contactPhone).replace(/[\s-]/g, ""),
     };
     /* النقطتين على الخريطة — اختياري، السيرفر بيحتفظ بيهم لو موجودين */
     if (pickup) payload.pickupLocation = pickup;
@@ -462,7 +464,7 @@ export default function RequestVehicle() {
   /* ===== شاشة النجاح ===== */
   if (sent) {
     return (
-      <div className="py-2">
+      <div className="mx-auto max-w-xl py-2">
         <section className={CARD + " p-5 text-center"}>
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft text-success">
             <Icon name="check" size={24} />
@@ -526,7 +528,8 @@ export default function RequestVehicle() {
         والمناديب اللي معاهم نفس العربية هيشوفوا طلبك.
       </p>
 
-      <form className="grid gap-4" onSubmit={handleSubmit} noValidate>
+      <form className="grid items-start gap-4 lg:grid-cols-2" onSubmit={handleSubmit} noValidate>
+        <div className="grid gap-4">
         {/* ----- نوع العربية ----- */}
         <section className={CARD}>
           <div className="p-4">
@@ -591,7 +594,13 @@ export default function RequestVehicle() {
                 id="rv-governorate"
                 className={INPUT + " appearance-none"}
                 value={form.governorate}
-                onChange={set("governorate")}
+                onChange={(e) => {
+                  /* النقط القديمة كانت في محافظة تانية */
+                  set("governorate")(e);
+                  setPickup(null);
+                  setDropoff(null);
+                  setActivePoint("pickup");
+                }}
               >
                 {GOVERNORATES.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -675,7 +684,11 @@ export default function RequestVehicle() {
               pickup={pickup}
               dropoff={dropoff}
               active={activePoint}
-              onPick={putPoint(activePoint)}
+              onPick={(point) => {
+                putPoint(activePoint)(point);
+                /* بعد التحميل الضغطة الجاية تبقى للتسليم لوحدها */
+                if (activePoint === "pickup" && !dropoff) setActivePoint("dropoff");
+              }}
               onMove={movePoint}
             />
 
@@ -711,7 +724,9 @@ export default function RequestVehicle() {
             </div>
           </div>
         </section>
+        </div>
 
+        <div className="grid gap-4">
         {/* ----- تفاصيل النقلة ----- */}
         <section className={CARD}>
           <div className="p-4">
@@ -831,6 +846,7 @@ export default function RequestVehicle() {
             </button>
           </div>
         </section>
+        </div>
       </form>
     </div>
   );
