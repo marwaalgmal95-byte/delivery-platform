@@ -51,15 +51,15 @@ npm run dev:web    # http://localhost:5173
 
 | المحافظة | الكود | التاجر | المناديب |
 |---|---|---|---|
-| القاهرة | `CAIRO` | `merchant1` و`merchant2` | `courier1` و`courier2` و`courier3` |
-| الإسكندرية | `ALEXANDRIA` | `merchant3` | `courier4` و`courier5` |
-| بورسعيد | `PORT_SAID` | `merchant4` | `courier6` و`courier7` |
-| الشرقية | `SHARQIA` | `merchant5` | `courier8` و`courier9` |
-| الأقصر | `LUXOR` | `merchant6` | `courier10` و`courier11` |
+| القاهرة | `CAIRO` | `merchant1`، `merchant2`، `merchant7`، `merchant8` | `courier1`، `courier2`، `courier3`، `courier12` |
+| الإسكندرية | `ALEXANDRIA` | `merchant3`، `merchant9`، `merchant10`، `merchant11` | `courier4`، `courier5`، `courier13`، `courier14` |
+| بورسعيد | `PORT_SAID` | `merchant4`، `merchant12`، `merchant13`، `merchant14` | `courier6`، `courier7`، `courier15`، `courier16` |
+| الشرقية | `SHARQIA` | `merchant5`، `merchant15`، `merchant16`، `merchant17` | `courier8`، `courier9`، `courier17`، `courier18` |
+| الأقصر | `LUXOR` | `merchant6`، `merchant18`، `merchant19`، `merchant20` | `courier10`، `courier11`، `courier19`، `courier20` |
 
 بعد كل اسم اكتب `@demo.local`. حساب العمليات: `admin@demo.local`.
 
-الطلبات من `ord-1001` لـ`ord-1017`، وفيها كل الحالات. تتبع أي طلب منهم: `/track/ord-1006`.
+الطلبات من `ord-1001` لـ`ord-1060`، وفيها كل الحالات. تتبع أي طلب منهم: `/track/ord-1006`.
 
 ## قواعد المحافظات
 

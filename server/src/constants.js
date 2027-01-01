@@ -44,7 +44,7 @@ export const STATUS_ACTORS = Object.freeze({
 export const PLANS = Object.freeze([
   { id: 'STARTER', name: 'Starter', audience: 'merchant', price: 0, monthlyOrderLimit: 50, commissionPct: 5, features: ['50 orders / month', 'Live tracking link', 'Email support'] },
   { id: 'GROWTH', name: 'Growth', audience: 'merchant', price: 299, monthlyOrderLimit: 500, commissionPct: 3, features: ['500 orders / month', 'Priority couriers', 'Reports'] },
-  { id: 'BUSINESS', name: 'Business', audience: 'merchant', price: 799, monthlyOrderLimit: null, commissionPct: 2, features: ['Unlimited orders', 'Priority couriers', 'Dedicated support'] },
+  { id: 'BUSINESS', name: 'Business', audience: 'merchant', price: 799, monthlyOrderLimit: 1000, commissionPct: 2, features: ['1,000 orders / month', 'Priority couriers', 'Dedicated support'] },
   { id: 'FLEET', name: 'Fleet (couriers as a service)', audience: 'company', price: 1500, pricePer: 'dedicated courier', monthlyOrderLimit: null, commissionPct: 0, features: ['Dedicated couriers for your company', 'Monthly contract', 'Ops dashboard access'] },
 ]);
 export const planById = (id) => PLANS.find((p) => p.id === id);
@@ -62,6 +62,9 @@ export const COMPLAINT_STATUS = Object.freeze(['OPEN', 'IN_REVIEW', 'RESOLVED', 
 export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER']);
 // Whose fault a reviewed complaint was. Only 'merchant' lowers the merchant's rating.
 export const COMPLAINT_FAULTS = Object.freeze(['merchant', 'courier', 'customer', 'platform']);
+
+// Why an order came back, decided by operations. 'courier' returns are not counted in the merchant's plan.
+export const RETURN_FAULTS = Object.freeze(['merchant', 'courier', 'customer']);
 
 // Merchant ↔ operations messages.
 export const SUPPORT_TYPES = Object.freeze(['COMPLAINT', 'ORDER', 'QUESTION']);

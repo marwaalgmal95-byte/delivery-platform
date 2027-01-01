@@ -21,7 +21,7 @@ Send `Authorization: Bearer <token>` (api.js does it for you). Tokens last 7 day
 | POST | `/auth/login` | `{ email, password }` → `{ token, user }` | public |
 | GET | `/auth/me` | → `{ user, merchant?, courier? }` | signed in |
 
-Demo accounts (password `Demo@1234`): `admin@demo.local` · merchants `merchant1`–`merchant6@demo.local` (1, 2 Cairo · 3 Alexandria · 4 Port Said · 5 Sharqia · 6 Luxor) · couriers `courier1`–`courier11@demo.local` (1–3 Cairo · 4, 5 Alexandria · 6, 7 Port Said · 8, 9 Sharqia · 10, 11 Luxor).
+Demo accounts (password `Demo@1234`): `admin@demo.local` · merchants `merchant1`–`merchant20@demo.local` (1, 2, 7, 8 Cairo · 3, 9–11 Alexandria · 4, 12–14 Port Said · 5, 15–17 Sharqia · 6, 18–20 Luxor) · couriers `courier1`–`courier20@demo.local` (1–3, 12 Cairo · 4, 5, 13, 14 Alexandria · 6, 7, 15, 16 Port Said · 8, 9, 17, 18 Sharqia · 10, 11, 19, 20 Luxor).
 
 Roles: `admin` (operations) · `merchant` (one tenant) · `courier`. Customers never sign in.
 
@@ -85,6 +85,9 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 | POST | `/orders` | `{ customerName, customerPhone, customerPhoneAlt, address, amount, location?, notes? }` (admin adds `merchantId`, `deliveryFee?`) | merchant, admin |
 | PATCH | `/orders/:id/assign` | courier: no body · admin: `{ courierId }` | courier, admin |
 | PATCH | `/orders/:id/status` | `{ status, note? }` — `note` required for RETURNED | see table above |
+| PATCH | `/orders/:id/return-fault` | `{ fault: merchant \| courier \| customer }` — RETURNED orders only. `courier` returns are not counted in the merchant's plan | admin |
+
+For couriers, `GET /orders` and `GET /orders/:id` add `pickup: { name, address, location }`. The cash to collect is `amount + deliveryFee`.
 
 `POST /orders` returns `402 PLAN_LIMIT_REACHED` when the monthly limit is used up, the trial expired, or the plan was cancelled.
 
@@ -102,7 +105,7 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 |---|---|---|---|
 | STARTER | 0 (14-day trial) | 50 | 5% |
 | GROWTH | 299 | 500 | 3% |
-| BUSINESS | 799 | unlimited | 2% |
+| BUSINESS | 799 | 1,000 | 2% |
 | FLEET (couriers as a service, for companies) | 1500 × dedicated couriers | unlimited | 0% |
 
 ## Merchant's store (products)
