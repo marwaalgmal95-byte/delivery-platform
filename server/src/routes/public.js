@@ -109,6 +109,8 @@ export function vehicleRoutes(store) {
       dropoffAddress: { type: 'string', required: true, max: 200 }, distanceKm: { type: 'number', required: true, min: 0.1, max: 2000 },
       scheduledAt: { type: 'date', required: true }, cargoDescription: { type: 'string', required: true, max: 300 },
       contactName: { type: 'string', required: true, max: 80 }, contactPhone: { type: 'phone', required: true },
+      // Optional: the two points picked on the map, so the courier can see the route.
+      pickupLocation: { type: 'location' }, dropoffLocation: { type: 'location' },
     });
     const p = VEHICLE_PRICING[b.vehicleType];
     const t = now();
@@ -119,22 +121,42 @@ export function vehicleRoutes(store) {
     await store.insert('vehicle_requests', reqDoc);
     res.status(201).json(reqDoc);
   }));
+  // Couriers get the customer's phone only once the job is theirs (same rule as orders).
+  const forCourier = (v, courierId) => (v.courierId === courierId ? v : { ...v, contactPhone: null });
   r.get('/', requireRole('admin', 'courier'), wrap(async (req, res) => {
     if (req.auth.role === 'admin') return res.json(await store.list('vehicle_requests', { status: req.query.status }));
     const me = await store.get('couriers', req.auth.courierId);
     const open = await store.list('vehicle_requests', { status: 'OPEN', vehicleType: me.vehicleType });
     const mine = await store.list('vehicle_requests', { courierId: me.id });
-    res.json([...mine, ...open.filter((v) => !v.governorate || v.governorate === me.governorate)]);
+    const visible = [...mine, ...open.filter((v) => !v.governorate || v.governorate === me.governorate)];
+    res.json(visible.map((v) => forCourier(v, me.id)));
   }));
   r.patch('/:id/assign', requireRole('admin', 'courier'), wrap(async (req, res) => {
     const v = await store.get('vehicle_requests', req.params.id);
     if (!v) throw notFound('Vehicle request');
-    if (v.status !== 'OPEN') throw conflict(`Request is ${v.status}`);
+    if (v.status !== 'OPEN') throw conflict(`Request is ${v.status}`, null, 'REQUEST_TAKEN');
     const courierId = req.auth.role === 'courier' ? req.auth.courierId : req.body?.courierId;
     const c = courierId && await store.get('couriers', courierId);
     if (!c) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (c.vehicleType !== v.vehicleType) throw conflict(`This request needs a ${v.vehicleType}`, null, 'VEHICLE_MISMATCH');
-    res.json(await store.update('vehicle_requests', v.id, { courierId, status: 'ASSIGNED', updatedAt: now() }));
+    if (v.governorate && c.governorate !== v.governorate) throw conflict('This request is in another governorate', null, 'OTHER_GOVERNORATE');
+    // Only succeeds while it is still open, so two couriers can never take the same job.
+    const taken = await store.updateWhere('vehicle_requests', v.id, { status: 'OPEN' }, { courierId, status: 'ASSIGNED', updatedAt: now() });
+    if (!taken) throw conflict('Another courier already took this request', null, 'REQUEST_TAKEN');
+    res.json(taken);
+  }));
+  // The courier cannot do the job after all: it goes back to the pool (ASSIGNED -> OPEN).
+  r.patch('/:id/release', requireRole('admin', 'courier'), wrap(async (req, res) => {
+    const v = await store.get('vehicle_requests', req.params.id);
+    if (!v) throw notFound('Vehicle request');
+    if (req.auth.role === 'courier' && v.courierId !== req.auth.courierId) throw forbidden('This request is not assigned to you');
+    if (v.status !== 'ASSIGNED') throw conflict(`Cannot release a request that is ${v.status}`);
+    const released = await store.updateWhere(
+      'vehicle_requests', v.id, { status: 'ASSIGNED', courierId: v.courierId },
+      { courierId: null, status: 'OPEN', updatedAt: now() },
+    );
+    if (!released) throw conflict('Request changed, refresh and try again');
+    res.json(released);
   }));
   r.patch('/:id/status', requireRole('admin', 'courier'), wrap(async (req, res) => {
     const b = check(req.body, { status: { type: 'enum', required: true, values: ['COMPLETED', 'CANCELLED'] } });
