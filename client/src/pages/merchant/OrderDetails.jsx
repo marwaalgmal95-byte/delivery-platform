@@ -163,7 +163,7 @@ export default function OrderDetails({ orderId, merchantName, sla, onChat }) {
               {order.fees?.merchantCommission != null && <div className="flex justify-between gap-2"><dt className="text-muted">عمولة المنصة (<span dir="ltr">{order.fees.commissionPct}%</span>)</dt><dd dir="ltr">{formatMoney(order.fees.merchantCommission)}</dd></div>}
               <div className="flex justify-between gap-2 border-t border-line pt-2 font-bold"><dt>على العميل</dt><dd dir="ltr">{formatMoney((order.amount || 0) + (fee || 0))}</dd></div>
               <div className="flex items-center justify-between gap-2"><dt className="text-muted">طريقة الدفع</dt><dd><PaymentChip order={order} /></dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted">المندوب بيحصّل</dt><dd dir="ltr" className="font-semibold">{isCard(order) ? formatMoney(0) : formatMoney(order.collectOnDelivery ?? (order.amount || 0) + (fee || 0))}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted">{isCard(order) ? 'المندوب بيحصّل (اتدفع للمنصة)' : 'المندوب بيحصّل ويحوّل للمنصة'}</dt><dd dir="ltr" className="font-semibold">{isCard(order) ? formatMoney(0) : formatMoney(order.collectOnDelivery ?? (order.amount || 0) + (fee || 0))}</dd></div>
             </dl>
           </section>
         </div>

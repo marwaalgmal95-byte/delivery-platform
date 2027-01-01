@@ -85,12 +85,13 @@ function TotalLine({ amount, quote, card }) {
   const fee = quote && !quote.error ? quote.deliveryFee : null;
   return (
     <div className="flex items-center justify-between gap-2 rounded-btn bg-page px-3 py-2">
-      <span className="text-muted">{card ? 'العميل دفع بالفيزا' : 'المندوب هيحصّل من العميل'}</span>
+      <span className="text-muted">{card ? 'العميل دفع للمنصة بالفيزا' : 'المندوب هيحصّل كاش ويحوّله للمنصة'}</span>
       <span className="text-end">
         <strong>{fee == null ? `${formatMoney(goods)} + التوصيل` : formatMoney(goods + fee)}</strong>
         <span className="masar-meta block">
-          {fee == null ? 'حدد الموقع عشان نحسب التوصيل' : card ? 'المبلغ + التوصيل · المندوب مش هيحصّل حاجة' : 'المبلغ + رسوم التوصيل كاش'}
+          {fee == null ? 'حدد الموقع عشان نحسب التوصيل' : card ? 'المبلغ + التوصيل · المندوب مش هيحصّل حاجة' : 'المبلغ + رسوم التوصيل'}
         </span>
+        <span className="masar-meta block">في الحالتين فلوسك بتوصلك من المنصة</span>
       </span>
     </div>
   );

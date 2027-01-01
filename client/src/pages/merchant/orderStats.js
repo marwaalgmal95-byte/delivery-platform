@@ -26,6 +26,14 @@ export function dashboardNumbers(orders) {
 
 // What the platform kept from the merchant's money: its commission on delivered orders
 // (order.fees.merchantCommission, set by the server at the plan's %) and return fees.
+// Delivered orders' value by how the customer paid. Both end up with the platform: cash through the
+// courier (who transfers it to the platform), card straight away. Orders without paymentMethod were cash.
+export function paymentSplit(orders) {
+  const out = { cash: 0, card: 0 };
+  for (const o of orders) if (o.status === 'DELIVERED') out[o.paymentMethod === 'CARD' ? 'card' : 'cash'] += Number(o.amount) || 0;
+  return { cash: Math.round(out.cash * 100) / 100, card: Math.round(out.card * 100) / 100 };
+}
+
 export function platformCut(orders) {
   let commission = 0;
   let returnFees = 0;

@@ -11,7 +11,7 @@ import OrdersTable from './OrdersTable.jsx';
 import PlanUsage from './PlanUsage.jsx';
 import StatusChart from './StatusChart.jsx';
 import NewOrderForm from './NewOrderForm.jsx';
-import { dashboardNumbers, platformCut } from './orderStats.js';
+import { dashboardNumbers, paymentSplit, platformCut } from './orderStats.js';
 import { useMerchantAccount } from './useMerchantAccount.js';
 import { friendlyError } from './friendlyError.js';
 import ComplaintsPanel from './ComplaintsPanel.jsx';
@@ -119,6 +119,7 @@ export default function MerchantDashboard() {
             numbers={numbers}
             balance={account.balance}
             cut={platformCut(orders)}
+            split={paymentSplit(orders)}
             commissionPct={account.commissionPct}
             loading={loading || account.loading}
             failed={noOrders}
