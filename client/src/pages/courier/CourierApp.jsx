@@ -162,6 +162,7 @@ function actionErrorMessage(e) {
     INVALID_TRANSITION: "الحالة اتغيرت، مش ينفع نعمل الخطوة دي دلوقتي.",
     CASH_LIMIT_REACHED: "وصلت لحد الكاش المسموح بيه — لازم تسوية قبل ما تقبل طلبات جديدة.",
     COURIER_UNAVAILABLE: "خليك «متاح للتوصيل» الأول عشان تقدر تقبل.",
+    COURIER_ON_VEHICLE_JOB: "معاك طلب نقل بضاعة شغال — خلّصه الأول وبعدها تقدر تاخد طلب توصيل.",
     OTHER_GOVERNORATE: "الطلب ده في محافظة تانية.",
     UNAUTHORIZED: "الجلسة خلصت — بنسجّل الدخول تاني.",
     TIMEOUT: "السيرفر ماردش — جرّب تاني.",

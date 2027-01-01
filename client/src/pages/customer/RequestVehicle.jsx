@@ -507,10 +507,26 @@ export default function RequestVehicle() {
             <b dir="ltr">{sent.contactPhone}</b>.
           </p>
 
+          {/* لينك المتابعة — من غير حساب، ومن غير رقم تليفون */}
+          {sent.trackingPath && (
+            <>
+              <a
+                href={sent.trackingPath}
+                className="btn btn-masar-primary btn-touch mt-4 w-full"
+              >
+                <Icon name="pin" size={17} />
+                تابع طلبك
+              </a>
+              <p className="mt-2 text-xs leading-[1.8] text-muted">
+                من اللينك ده تعرف حالة الطلب ومين المندوب اللي خده — خليه معاك.
+              </p>
+            </>
+          )}
+
           <button
             type="button"
             onClick={() => window.location.assign("/")}
-            className="btn btn-masar-outline mt-4 w-full"
+            className="btn btn-masar-outline mt-2 w-full"
           >
             رجوع للرئيسية
           </button>

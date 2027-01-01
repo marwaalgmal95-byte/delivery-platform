@@ -6,7 +6,7 @@ import { check } from '../validate.js';
 import { requireRole, hashPassword, newId } from '../auth.js';
 import { config } from '../config.js';
 import { GOVERNORATE_IDS } from '../governorates.js';
-import { findTracked, deliveryCode } from '../tracking.js';
+import { findTracked, findTrackedVehicle, deliveryCode, newTrackingToken } from '../tracking.js';
 import {
   VEHICLE_TYPES, VEHICLE_PRICING, APPLICATION_STATUS, VEHICLE_REQUEST_STATUS, COMPLAINT_STATUS, COMPLAINT_CATEGORIES, COMPLAINT_FAULTS,
 } from '../constants.js';
@@ -16,6 +16,22 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 export function trackRoutes(store) {
   const r = Router();
+  // The customer's own page for a vehicle job, opened with the link they got when they asked for it.
+  // Same rule as orders: the secret token works, the request id does not, and no phone numbers are shown.
+  r.get('/vehicle/:token', wrap(async (req, res) => {
+    const v = await findTrackedVehicle(store, req.params.token);
+    if (!v) throw notFound('Vehicle request');
+    const c = v.courierId ? await store.get('couriers', v.courierId) : null;
+    res.json({
+      id: v.id, status: v.status, vehicleType: v.vehicleType, governorate: v.governorate,
+      pickupAddress: v.pickupAddress, dropoffAddress: v.dropoffAddress,
+      pickupLocation: v.pickupLocation || null, dropoffLocation: v.dropoffLocation || null,
+      distanceKm: v.distanceKm, scheduledAt: v.scheduledAt, cargoDescription: v.cargoDescription, contactName: v.contactName,
+      estimatedPrice: v.estimatedPrice, currency: v.currency,
+      createdAt: v.createdAt, updatedAt: v.updatedAt, assignedAt: v.assignedAt || null, closedAt: v.closedAt || null,
+      courier: c ? { name: c.name, vehicleType: c.vehicleType, ratingAvg: c.ratingAvg, location: c.location } : null,
+    });
+  }));
   // Customer view: no phone numbers, no fees.
   r.get('/:id', wrap(async (req, res) => {
     const o = await findTracked(store, req.params.id);
@@ -100,7 +116,9 @@ export function applicationRoutes(store) {
 export function vehicleRoutes(store) {
   const r = Router();
   const types = Object.keys(VEHICLE_PRICING);
-  r.get('/pricing', (_req, res) => res.json({ currency: config.currency, pricing: VEHICLE_PRICING }));
+  // The platform's share of the estimated price. Kept on the request, so an old job keeps the rate it was quoted with.
+  const commissionOf = (price) => round2((Number(price) || 0) * config.vehicleCommissionPct / 100);
+  r.get('/pricing', (_req, res) => res.json({ currency: config.currency, pricing: VEHICLE_PRICING, commissionPct: config.vehicleCommissionPct }));
   // "Request a vehicle" page: anyone (logged in or not).
   r.post('/', wrap(async (req, res) => {
     const b = check(req.body, {
@@ -114,15 +132,24 @@ export function vehicleRoutes(store) {
     });
     const p = VEHICLE_PRICING[b.vehicleType];
     const t = now();
+    const estimatedPrice = round2(p.base + p.perKm * b.distanceKm);
+    const commission = commissionOf(estimatedPrice);
     const reqDoc = {
-      id: newId('veh'), ...b, estimatedPrice: round2(p.base + p.perKm * b.distanceKm), currency: config.currency,
-      merchantId: req.auth?.merchantId || null, courierId: null, status: 'OPEN', createdAt: t, updatedAt: t,
+      id: newId('veh'), ...b, estimatedPrice, commission, courierNet: round2(estimatedPrice - commission), currency: config.currency,
+      merchantId: req.auth?.merchantId || null, courierId: null, status: 'OPEN',
+      // The customer follows the job with this token; the request id never opens the page.
+      trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
+      createdAt: t, updatedAt: t,
     };
     await store.insert('vehicle_requests', reqDoc);
-    res.status(201).json(reqDoc);
+    res.status(201).json({ ...reqDoc, trackingPath: `/vehicle/track/${reqDoc.trackingToken}` });
   }));
   // Couriers get the customer's phone only once the job is theirs (same rule as orders).
-  const forCourier = (v, courierId) => (v.courierId === courierId ? v : { ...v, contactPhone: null });
+  // They never get the tracking token: that link is the customer's page.
+  const forCourier = (v, courierId) => {
+    const { trackingToken, trackingExpiresAt, ...job } = v;
+    return job.courierId === courierId ? job : { ...job, contactPhone: null };
+  };
   r.get('/', requireRole('admin', 'courier'), wrap(async (req, res) => {
     if (req.auth.role === 'admin') return res.json(await store.list('vehicle_requests', { status: req.query.status }));
     const me = await store.get('couriers', req.auth.courierId);
@@ -140,8 +167,11 @@ export function vehicleRoutes(store) {
     if (!c) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (c.vehicleType !== v.vehicleType) throw conflict(`This request needs a ${v.vehicleType}`, null, 'VEHICLE_MISMATCH');
     if (v.governorate && c.governorate !== v.governorate) throw conflict('This request is in another governorate', null, 'OTHER_GOVERNORATE');
+    // A courier carrying a delivery order cannot take a vehicle job (the other direction is in orders.js).
+    const onDelivery = (await store.list('orders', { courierId: c.id })).some((o) => ['ASSIGNED', 'IN_DELIVERY', 'DELAYED'].includes(o.status));
+    if (onDelivery) throw conflict('This courier is on a delivery order. Finish it first.', null, 'COURIER_ON_DELIVERY');
     // Only succeeds while it is still open, so two couriers can never take the same job.
-    const taken = await store.updateWhere('vehicle_requests', v.id, { status: 'OPEN' }, { courierId, status: 'ASSIGNED', updatedAt: now() });
+    const taken = await store.updateWhere('vehicle_requests', v.id, { status: 'OPEN' }, { courierId, status: 'ASSIGNED', assignedAt: now(), updatedAt: now() });
     if (!taken) throw conflict('Another courier already took this request', null, 'REQUEST_TAKEN');
     res.json(taken);
   }));
@@ -153,7 +183,7 @@ export function vehicleRoutes(store) {
     if (v.status !== 'ASSIGNED') throw conflict(`Cannot release a request that is ${v.status}`);
     const released = await store.updateWhere(
       'vehicle_requests', v.id, { status: 'ASSIGNED', courierId: v.courierId },
-      { courierId: null, status: 'OPEN', updatedAt: now() },
+      { courierId: null, status: 'OPEN', assignedAt: null, updatedAt: now() },
     );
     if (!released) throw conflict('Request changed, refresh and try again');
     res.json(released);
@@ -164,7 +194,7 @@ export function vehicleRoutes(store) {
     if (!v) throw notFound('Vehicle request');
     if (req.auth.role === 'courier' && v.courierId !== req.auth.courierId) throw forbidden('This request is not assigned to you');
     if (!['OPEN', 'ASSIGNED'].includes(v.status) || (b.status === 'COMPLETED' && v.status !== 'ASSIGNED')) throw conflict(`Cannot move from ${v.status} to ${b.status}`);
-    res.json(await store.update('vehicle_requests', v.id, { status: b.status, updatedAt: now() }));
+    res.json(await store.update('vehicle_requests', v.id, { status: b.status, closedAt: now(), updatedAt: now() }));
   }));
   return r;
 }

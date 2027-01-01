@@ -98,6 +98,7 @@ function actionErrorMessage(e) {
     NOT_FOUND: "الطلب اتاخد من مندوب تاني أو اتشال من القايمة — بنحدّث حالًا.",
     REQUEST_TAKEN: "مندوب تاني سبقك وخد الطلب — بنحدّث القايمة.",
     OTHER_GOVERNORATE: "الطلب ده في محافظة تانية.",
+    COURIER_ON_DELIVERY: "معاك طلب توصيل شغال — خلّصه الأول وبعدها تقدر تاخد طلب نقل.",
     COURIER_UNAVAILABLE: "خليك «متاح للتوصيل» الأول عشان تقدر تاخد طلب.",
     CASH_LIMIT_REACHED: "وصلت لحد الكاش المسموح بيه — لازم تسوية مع العمليات الأول.",
     UNAUTHORIZED: "الجلسة خلصت — بنسجّل الدخول تاني.",
@@ -105,6 +106,44 @@ function actionErrorMessage(e) {
   };
   if (e.status === 401) return "الجلسة خلصت — سجّل دخول تاني.";
   return map[e.code] || e.message || "حصلت مشكلة، جرّب تاني.";
+}
+
+/* عمولة المنصة: جاية محسوبة مع الطلب من السيرفر. الطلبات القديمة اللي قبل
+   ما نضيف العمولة بنحسبها من نسبة الأسعار اللي راجعة في /vehicle-requests/pricing. */
+function commissionOf(job, price, pct) {
+  if (typeof job.commission === "number") return job.commission;
+  if (price == null || !pct) return null;
+  return Math.round(price * pct) / 100;
+}
+
+function netOf(job, price, commission) {
+  if (typeof job.courierNet === "number") return job.courierNet;
+  if (price == null || commission == null) return null;
+  return Math.round((price - commission) * 100) / 100;
+}
+
+/* سطر «عمولة المنصة / صافي اللي هيوصلك» تحت السعر التقديري */
+function MoneyBreakdown({ price, commission, net, pct }) {
+  if (price == null) return null;
+
+  return (
+    <div className="mt-2 grid gap-1 rounded-btn bg-page px-3 py-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted">
+          عمولة المنصة{pct ? ` (${pct}%)` : ""}
+        </span>
+        <span className="font-semibold">
+          {commission == null ? "—" : money(commission)}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted">صافي اللي هيوصلك</span>
+        <span className="font-bold text-success">
+          {net == null ? "—" : money(net)}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /* ---------- الأيقونات (نفس ستايل أيقونات CourierApp) ---------- */
@@ -318,7 +357,7 @@ function Switch({ checked, onChange, label, hint, disabled = false }) {
 }
 
 /* ---------- كارت طلب متاح (لسه محدش خده) ---------- */
-function OpenJobCard({ job, price, busy, onTake }) {
+function OpenJobCard({ job, price, commission, net, pct, busy, onTake }) {
   return (
     <section className={CARD + " self-start"}>
       <div className="flex grow flex-col p-4">
@@ -362,6 +401,8 @@ function OpenJobCard({ job, price, busy, onTake }) {
           </span>
         </div>
 
+        <MoneyBreakdown price={price} commission={commission} net={net} pct={pct} />
+
         {/* رقم العميل بيظهر بعد ما تاخد الطلب بس — نفس قاعدة الطلبات */}
         <div className="mt-1 text-xs text-muted">
           بيانات العميل بتظهر بعد ما تاخد الطلب.
@@ -384,7 +425,7 @@ function OpenJobCard({ job, price, busy, onTake }) {
 }
 
 /* ---------- كارت طلب معايا ---------- */
-function MyJobCard({ job, price, busy, onFinish, onRelease }) {
+function MyJobCard({ job, price, commission, net, pct, busy, onFinish, onRelease }) {
   const hasMap =
     job.pickupLocation?.lat != null && job.dropoffLocation?.lat != null;
 
@@ -456,6 +497,8 @@ function MyJobCard({ job, price, busy, onFinish, onRelease }) {
           </span>
         </div>
 
+        <MoneyBreakdown price={price} commission={commission} net={net} pct={pct} />
+
         {/* بيانات العميل — ظاهرة لأن الطلب بقى معايا */}
         <div className="mt-2 rounded-btn bg-info-soft px-3 py-2 text-xs text-navy">
           <div>
@@ -522,6 +565,7 @@ function DoneRow({ job }) {
 export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }) {
   const [jobs, setJobs] = useState([]);
   const [pricing, setPricing] = useState({});
+  const [commissionPct, setCommissionPct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("open");
@@ -558,6 +602,7 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
       .vehiclePricing()
       .then((data) => {
         if (data?.pricing) setPricing(data.pricing);
+        if (typeof data?.commissionPct === "number") setCommissionPct(data.commissionPct);
       })
       .catch(() => {
         /* من غير أسعار: بنكتب «يتحدد مع العميل» */
@@ -603,6 +648,13 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
 
   const isAvailable = courier?.status === "AVAILABLE";
   const isBusyCourier = courier?.status === "BUSY";
+
+  /* السعر + عمولة المنصة + الصافي — للسيرفر الأولوية لو محسوبين على الطلب */
+  const moneyOf = (job) => {
+    const price = priceOf(job);
+    const commission = commissionOf(job, price, commissionPct);
+    return { price, commission, net: netOf(job, price, commission) };
+  };
 
   /* ===== الأكشنز ===== */
   async function act(job, request, successText) {
@@ -808,7 +860,8 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
               <OpenJobCard
                 key={job.id}
                 job={job}
-                price={priceOf(job)}
+                {...moneyOf(job)}
+                pct={commissionPct}
                 busy={busyId === job.id}
                 onTake={take}
               />
@@ -837,7 +890,8 @@ export default function VehicleJobsScreen({ courier, onCourierChange, onNotice }
             <MyJobCard
               key={job.id}
               job={job}
-              price={priceOf(job)}
+              {...moneyOf(job)}
+              pct={commissionPct}
               busy={busyId === job.id}
               onFinish={finish}
               onRelease={release}

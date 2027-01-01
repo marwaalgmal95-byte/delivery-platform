@@ -148,6 +148,9 @@ export function orderRoutes(store) {
     if (!courier) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (courier.status !== C.AVAILABLE) throw conflict(`Courier is ${courier.status}, not AVAILABLE`, null, 'COURIER_UNAVAILABLE');
     if (courier.governorate !== order.governorate) throw conflict('This order is in another governorate', null, 'OTHER_GOVERNORATE');
+    // A courier already carrying a vehicle job cannot take a delivery order (the other direction is in public.js).
+    const onVehicleJob = (await store.list('vehicle_requests', { courierId, status: 'ASSIGNED' })).length > 0;
+    if (onVehicleJob) throw conflict('This courier is on a vehicle job. Finish it first.', null, 'COURIER_ON_VEHICLE_JOB');
     // A card order adds no cash, so a courier at the cash limit can still take it.
     const cash = order.paymentMethod === 'CARD' ? 0 : await courierCash(store, courierId);
     if (cash >= config.maxCashOnHand) {
