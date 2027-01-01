@@ -17,6 +17,8 @@ import SubscriptionCard from './SubscriptionCard.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
 import { useClock } from './useClock.js';
 import { usePlans } from './usePlans.js';
+import MerchantShell, { ThemeToggle } from './MerchantShell.jsx';
+import { useSignedInRole } from './merchantSession.js';
 
 function Skeleton() {
   return (
@@ -26,7 +28,15 @@ function Skeleton() {
   );
 }
 
+// Public for visitors (no side menu, no theme). A signed-in merchant gets the merchant shell:
+// light/dark, and a jump to /login if the session ends.
 export default function Pricing() {
+  const role = useSignedInRole();
+  if (role === 'merchant') return <MerchantShell><PricingContent /></MerchantShell>;
+  return <PricingContent />;
+}
+
+function PricingContent() {
   const { plans, merchant, orders, isMerchant, currentPlanId, loading, error, refresh } = usePlans();
   const [couriers, setCouriers] = useState(null); // Fleet counter; starts at the merchant's own count
   const [choosing, setChoosing] = useState(null); // plan in the confirm dialog
@@ -55,9 +65,12 @@ export default function Pricing() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <header className="grid gap-1">
-        <h1>الباقات</h1>
-        <p className="text-muted">اشتراك شهري، تقدر تغيّره في أي وقت. الأسعار بالجنيه المصري.</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <h1>الباقات</h1>
+          <p className="text-muted">اشتراك شهري، تقدر تغيّره في أي وقت. الأسعار بالجنيه المصري.</p>
+        </div>
+        {isMerchant && <ThemeToggle />}
       </header>
 
       {error && (
