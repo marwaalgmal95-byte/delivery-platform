@@ -23,6 +23,9 @@ const LINKS = {
   admin: [['/ops', 'bi-broadcast', 'غرفة العمليات'], ['/ops/queues', 'bi-inboxes', 'طلبات محتاجة قرار'], ['/ops/messages', 'bi-chat-dots', 'الرسايل والشكاوى']],
 };
 
+// Pages laid out for the whole screen on a computer. The other public pages stay one readable column.
+const WIDE = { '/courier': 'max-w-[1600px] p-4 md:p-2', '/join': 'max-w-5xl p-4' };
+
 // Sends signed-out users to /login and wrong roles to their own home.
 function RequireRole({ roles, children }) {
   const user = session.user;
@@ -71,7 +74,7 @@ function Frame({ children }) {
         <span className="ms-auto">{user?.name}</span>
         {user ? <SignOut /> : <Link to="/login" className="btn min-h-8 border border-slate-600 px-3 text-xs text-slate-50 hover:border-slate-400">دخول</Link>}
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 p-4">{children}</main>
+      <main className={`mx-auto w-full flex-1 ${WIDE[pathname] || 'max-w-xl p-4'}`}>{children}</main>
     </div>
   );
 }
