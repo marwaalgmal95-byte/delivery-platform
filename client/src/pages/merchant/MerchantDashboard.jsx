@@ -9,9 +9,10 @@ import { useOrders } from '../../shared/useOrders.js';
 import KpiCards from './KpiCards.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PlanUsage from './PlanUsage.jsx';
+import PlanReport from './PlanReport.jsx';
 import StatusChart from './StatusChart.jsx';
 import NewOrderForm from './NewOrderForm.jsx';
-import { dashboardNumbers, platformCut } from './orderStats.js';
+import { dashboardNumbers, paymentSplit, platformCut } from './orderStats.js';
 import { useMerchantAccount } from './useMerchantAccount.js';
 import { friendlyError } from './friendlyError.js';
 import ComplaintsPanel from './ComplaintsPanel.jsx';
@@ -21,11 +22,13 @@ import OrderDetails from './OrderDetails.jsx';
 import RatingPage from './RatingPage.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
 import MerchantShell, { ThemeToggle } from './MerchantShell.jsx';
+import PointsCard from './PointsCard.jsx';
 
 const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
   { id: 'complaints', label: 'الشكاوى', icon: 'bi-chat-left-text' },
   { id: 'rating', label: 'تقييمي', icon: 'bi-star' },
+  { id: 'report', label: 'تقرير الباقة', icon: 'bi-bar-chart-line' },
 ];
 const VIEW_IDS = new Set(VIEWS.map((v) => v.id));
 
@@ -92,7 +95,9 @@ export default function MerchantDashboard() {
         </div>
       )}
 
-      <nav className="flex gap-1 rounded-btn bg-card p-1 shadow-sm justify-self-start" aria-label="أقسام لوحة التاجر">
+      {view !== 'rating' && <PointsCard standing={account.merchant?.standing} />}
+
+      <nav className="grid grid-cols-2 gap-1 rounded-btn bg-card p-1 shadow-sm sm:flex sm:justify-self-start" aria-label="أقسام لوحة التاجر">
         {VIEWS.map((v) => (
           <button
             key={v.id}
@@ -108,6 +113,7 @@ export default function MerchantDashboard() {
 
       {view === 'complaints' && <ComplaintsPanel orders={orders} />}
       {view === 'rating' && <RatingPage />}
+      {view === 'report' && <PlanReport orders={orders} merchant={account.merchant} loading={loading || account.loading} />}
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] ${view === 'orders' ? '' : 'hidden'}`}>
         {/* Right column (RTL): numbers and orders */}
@@ -116,6 +122,7 @@ export default function MerchantDashboard() {
             numbers={numbers}
             balance={account.balance}
             cut={platformCut(orders)}
+            split={paymentSplit(orders)}
             commissionPct={account.commissionPct}
             loading={loading || account.loading}
             failed={noOrders}

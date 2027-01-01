@@ -1,5 +1,6 @@
 // OWNER: Member 1 — Merchant. Number cards at the top of the dashboard:
 // three order counts, then the money: what the platform holds before its cut, and the net after it.
+// Cash and card both reach the platform (cash through the courier), and the merchant is paid by the platform.
 import { formatMoney } from '../../shared/format.js';
 
 function Kpi({ label, value, icon, tone, hint, className = '' }) {
@@ -17,7 +18,7 @@ function Kpi({ label, value, icon, tone, hint, className = '' }) {
 
 // balance.due is already net: the server's ledger takes the commission and return fees out.
 // The amount before the cut is rebuilt from the orders' own fees, so both cards add up.
-export default function KpiCards({ numbers, balance, cut, commissionPct, loading, failed }) {
+export default function KpiCards({ numbers, balance, cut, split, commissionPct, loading, failed }) {
   const show = (n) => (loading ? '…' : failed ? '—' : n); // '—' not 0 when the orders didn't load
   const money = balance && !failed;
   const taken = cut.commission + cut.returnFees;
@@ -39,7 +40,9 @@ export default function KpiCards({ numbers, balance, cut, commissionPct, loading
         value={money ? formatMoney(balance.due + taken) : show('—')}
         icon="bi-wallet2"
         tone="text-purple"
-        hint="قبل عمولة المنصة"
+        hint={money && split && (split.cash || split.card)
+          ? `قبل عمولة المنصة · كاش ${formatMoney(split.cash)} · فيزا ${formatMoney(split.card)}`
+          : 'قبل عمولة المنصة'}
       />
       <Kpi
         className="col-span-6 sm:col-span-3"

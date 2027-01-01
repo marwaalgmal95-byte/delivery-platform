@@ -13,6 +13,8 @@ import ShareButtons from './ShareButtons.jsx';
 import StatusCell from './StatusCell.jsx';
 import { useClock } from './useClock.js';
 import { useOrderCouriers } from './useOrderCouriers.js';
+import PaymentChip from './PaymentChip.jsx';
+import { isCard } from './payment.js';
 
 const WITH_COURIER = new Set(['ASSIGNED', 'IN_DELIVERY', 'DELAYED']);
 // The server writes some notes itself, in English; the step already says the same thing.
@@ -160,6 +162,8 @@ export default function OrderDetails({ orderId, merchantName, sla, onChat }) {
               {fee != null && <div className="flex justify-between gap-2"><dt className="text-muted">التوصيل</dt><dd dir="ltr">{formatMoney(fee)}</dd></div>}
               {order.fees?.merchantCommission != null && <div className="flex justify-between gap-2"><dt className="text-muted">عمولة المنصة (<span dir="ltr">{order.fees.commissionPct}%</span>)</dt><dd dir="ltr">{formatMoney(order.fees.merchantCommission)}</dd></div>}
               <div className="flex justify-between gap-2 border-t border-line pt-2 font-bold"><dt>على العميل</dt><dd dir="ltr">{formatMoney((order.amount || 0) + (fee || 0))}</dd></div>
+              <div className="flex items-center justify-between gap-2"><dt className="text-muted">طريقة الدفع</dt><dd><PaymentChip order={order} /></dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted">{isCard(order) ? 'المندوب بيحصّل (اتدفع للمنصة)' : 'المندوب بيحصّل ويحوّل للمنصة'}</dt><dd dir="ltr" className="font-semibold">{isCard(order) ? formatMoney(0) : formatMoney(order.collectOnDelivery ?? (order.amount || 0) + (fee || 0))}</dd></div>
             </dl>
           </section>
         </div>

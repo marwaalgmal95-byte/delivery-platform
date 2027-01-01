@@ -10,6 +10,9 @@ export const CATEGORY = {
   PAYMENT: 'فلوس أو تحصيل',
   WRONG_ITEM: 'صنف غلط',
   OTHER: 'حاجة تانية',
+  PREP_DELAY: 'تأخير في التحضير',
+  MISSING_ITEMS: 'الطلب جه ناقص',
+  BAD_TASTE: 'سوء طعم',
 };
 
 export const STATUS = {
