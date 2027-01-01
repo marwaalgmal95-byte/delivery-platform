@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, use
 import { api, session } from './shared/api.js';
 import Login from './shared/Login.jsx';
 import MerchantDashboard from './pages/merchant/MerchantDashboard.jsx';
+import CheckoutPage from './pages/merchant/CheckoutPage.jsx';
 import ProductsPage from './pages/merchant/ProductsPage.jsx';
 import SignUp from './pages/merchant/SignUp.jsx';
 import Pricing from './pages/merchant/Pricing.jsx';
@@ -89,6 +90,7 @@ export default function App() {
           {/* Signed-in pages */}
           <Route path="/merchant" element={<RequireRole roles={['merchant']}><MerchantDashboard /></RequireRole>} />
           <Route path="/merchant/products" element={<RequireRole roles={['merchant']}><ProductsPage /></RequireRole>} />
+          <Route path="/merchant/checkout" element={<RequireRole roles={['merchant']}><CheckoutPage /></RequireRole>} />
           <Route path="/courier" element={<RequireRole roles={['courier']}><CourierApp /></RequireRole>} />
           <Route path="/ops" element={<RequireRole roles={['admin']}><OperationsDashboard /></RequireRole>} />
           <Route path="/ops/queues" element={<RequireRole roles={['admin']}><AdminQueues /></RequireRole>} />

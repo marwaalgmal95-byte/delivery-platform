@@ -91,15 +91,51 @@ function CustomerComplaints() {
   );
 }
 
+const RETURN_FAULT = { merchant: 'المنتج أو التاجر', courier: 'المندوب', customer: 'العميل' };
+
+function Returns() {
+  const [rows, setRows] = useState(null);
+  const [names, setNames] = useState({});
+  const [error, setError] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const [orders, merchants] = await Promise.all([api.listOrders({ status: 'RETURNED' }), api.listMerchants()]);
+      setNames(Object.fromEntries(merchants.map((m) => [m.id, m.name]))); setRows(orders); setError(false);
+    } catch { setError(true); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const decide = (id, fault) => api.setReturnFault(id, fault).then(load, () => setError(true));
+  if (error) return <p className="card p-4 text-danger" role="alert">حصلت مشكلة. <button type="button" className="underline" onClick={load}>جرّب تاني</button></p>;
+  if (!rows) return <p className="masar-meta">بنحمّل…</p>;
+  if (!rows.length) return <p className="card masar-meta p-4">مفيش مرتجعات.</p>;
+  return (
+    <>
+      <p className="masar-meta">المرتجع بسبب المندوب مش بيتحسب من طلبات باقة التاجر.</p>
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {rows.map((o) => (
+          <li key={o.id} className="card p-4">
+            <div className="flex items-center justify-between gap-2"><b>{names[o.merchantId] || o.merchantId}</b><span className="masar-meta" dir="ltr">{o.id}</span></div>
+            <p className="mt-1">{o.returnReason || 'من غير سبب مكتوب'}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3" role="group" aria-label="سبب المرتجع">
+              <span className="masar-meta">السبب من:</span>
+              {Object.entries(RETURN_FAULT).map(([id, label]) => <button key={id} type="button" aria-pressed={o.returnFault === id} className={`rounded-full border px-3 py-1 text-sm ${o.returnFault === id ? 'border-primary bg-primary text-white' : 'border-line hover:border-primary'}`} onClick={() => decide(o.id, id)}>{label}</button>)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export default function SupportInbox() {
   const [tab, setTab] = useState('messages');
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <h1>الرسايل والشكاوى</h1>
       <nav className="flex gap-1 justify-self-start rounded-btn bg-card p-1">
-        {[['messages', 'رسايل التجار'], ['complaints', 'شكاوى العملاء']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={`btn min-h-9 ${tab === id ? 'btn-masar-primary' : 'text-muted hover:text-ink'}`} onClick={() => setTab(id)}>{label}</button>)}
+        {[['messages', 'رسايل التجار'], ['complaints', 'شكاوى العملاء'], ['returns', 'المرتجعات']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={`btn min-h-9 ${tab === id ? 'btn-masar-primary' : 'text-muted hover:text-ink'}`} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
-      {tab === 'messages' ? <Inbox /> : <CustomerComplaints />}
+      {tab === 'messages' ? <Inbox /> : tab === 'returns' ? <Returns /> : <CustomerComplaints />}
     </div>
   );
 }

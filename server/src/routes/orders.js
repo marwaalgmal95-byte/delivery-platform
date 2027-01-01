@@ -8,7 +8,7 @@ import { postOrder, courierCash } from '../ledger.js';
 import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispatch.js';
 import { readItems, takeStock, returnStock } from './products.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
-import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById } from '../constants.js';
+import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById, RETURN_FAULTS } from '../constants.js';
 
 const now = () => new Date().toISOString();
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -24,11 +24,14 @@ const forViewer = (order, auth) => {
   return { ...order, trackingPath: `/track/${order.trackingToken || order.id}` };
 };
 
+// Where the courier collects the order.
+const pickupFrom = (m) => (m ? { name: m.name, address: m.address || '', location: m.location || null } : null);
+
 export async function merchantUsage(store, merchant) {
   const since = monthStart();
   const all = await store.list('orders', { merchantId: merchant.id });
   const plan = planById(merchant.subscription?.planId) || planById('STARTER');
-  return { ordersThisMonth: all.filter((o) => o.createdAt >= since).length, monthlyOrderLimit: plan.monthlyOrderLimit, planId: plan.id };
+  return { ordersThisMonth: all.filter((o) => o.createdAt >= since && !(o.status === 'RETURNED' && o.returnFault === 'courier')).length, monthlyOrderLimit: plan.monthlyOrderLimit, planId: plan.id };
 }
 
 export function orderRoutes(store) {
@@ -51,6 +54,7 @@ export function orderRoutes(store) {
     if (status && !S[status]) throw badRequest(`Unknown order status: ${status}`);
     const a = req.auth;
     let rows;
+    let shops = null;
     if (a.role === 'merchant') {
       rows = await store.list('orders', { merchantId: a.merchantId, status });
     } else if (a.role === 'courier') {
@@ -59,15 +63,17 @@ export function orderRoutes(store) {
         // Available jobs. Merchants who accepted the return policy get priority (team decision).
         const me = await store.get('couriers', a.courierId);
         rows = await store.list('orders', { status: S.CREATED, governorate: me.governorate });
-        const merchants = await store.list('merchants');
-        const priority = new Set(merchants.filter((m) => m.returnPolicyAccepted).map((m) => m.id));
+        shops = await store.list('merchants');
+        const priority = new Set(shops.filter((m) => m.returnPolicyAccepted).map((m) => m.id));
         rows = rows.map((o) => ({ ...o, priority: priority.has(o.merchantId) }))
           .sort((x, y) => Number(y.priority) - Number(x.priority) || x.createdAt.localeCompare(y.createdAt));
       }
     } else {
       rows = await store.list('orders', { status, governorate, merchantId: req.query.merchantId, courierId: req.query.courierId });
     }
-    res.json(rows.map((o) => forViewer(o, a)));
+    if (a.role !== 'courier') return res.json(rows.map((o) => forViewer(o, a)));
+    const byId = new Map((shops || await store.list('merchants')).map((m) => [m.id, m]));
+    res.json(rows.map((o) => ({ ...forViewer(o, a), pickup: pickupFrom(byId.get(o.merchantId)) })));
   }));
 
   // Delivery fee for a point on the map, shown read-only before the merchant sends the order.
@@ -77,7 +83,9 @@ export function orderRoutes(store) {
   }));
 
   r.get('/:id', wrap(async (req, res) => {
-    res.json(forViewer(await loadOwned(req), req.auth));
+    const order = await loadOwned(req);
+    const seen = forViewer(order, req.auth);
+    res.json(req.auth.role === 'courier' ? { ...seen, pickup: pickupFrom(await store.get('merchants', order.merchantId)) } : seen);
   }));
 
   r.post('/', requireRole('merchant', 'admin'), wrap(async (req, res) => {
@@ -164,6 +172,13 @@ export function orderRoutes(store) {
     res.json(forViewer(done, req.auth));
   }));
 
+  r.patch('/:id/return-fault', requireRole('admin'), wrap(async (req, res) => {
+    const { fault } = check(req.body, { fault: { type: 'enum', required: true, values: RETURN_FAULTS } });
+    const order = await loadOwned(req);
+    if (order.status !== S.RETURNED) throw conflict('Only returned orders have a return reason to decide');
+    res.json(forViewer(await store.update('orders', order.id, { returnFault: fault, updatedAt: now() }), req.auth));
+  }));
+
   r.patch('/:id/status', wrap(async (req, res) => {
     const b = check(req.body, {
       status: { type: 'enum', required: true, values: Object.keys(S) },
@@ -204,6 +219,7 @@ export function orderRoutes(store) {
       // Team rule: the platform covers the courier's loss with fee-free orders.
       patch.returnReason = b.note;
       patch.returnFee = config.returnFee;
+      patch.returnFault = null; // operations decide with PATCH /:id/return-fault
       courierPatch = { status: C.AVAILABLE, feeCredits: (courier.feeCredits || 0) + config.returnCompensationCredits, updatedAt: t };
     } else if ((b.status === S.CANCELLED || b.status === S.CREATED) && courier) {
       courierPatch = { status: C.AVAILABLE, updatedAt: t };

@@ -159,7 +159,9 @@ export default function NewOrderForm({ merchant, onCreated }) {
     } catch (err) {
       setBusy(false);
       if (err.code === 'PLAN_LIMIT_REACHED') {
-        setResult({ tone: 'danger', text: 'خلصت طلبات باقتك الشهر ده.', planLimit: true });
+        // details.status is set when the plan isn't active (trial over or cancelled); otherwise the monthly limit is used up
+        const why = err.details?.status === 'CANCELLED' ? 'اشتراكك ملغي.' : err.details?.status === 'TRIAL' ? 'التجربة المجانية خلصت.' : 'خلصت طلبات باقتك الشهر ده.';
+        setResult({ tone: 'danger', text: why, planLimit: true });
       } else if (err.code === 'OUT_OF_STOCK') {
         catalog.refresh();
         setResult({ tone: 'danger', text: `«${err.details.name}» باقي منه ${err.details.left} بس. قلّل الكمية.` });

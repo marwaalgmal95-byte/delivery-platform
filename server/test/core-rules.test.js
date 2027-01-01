@@ -179,3 +179,43 @@ test('delivery fee comes from the server: flat near the merchant, per km after t
   assert.equal((await create(as, { location: at(7.5), deliveryFee: 1 })).deliveryFee, 34, 'a merchant cannot send their own fee');
   await as('c1').post('/api/orders/quote').send({ location: m }).expect(403);
 });
+
+test('return reason: only operations decide, and a courier return leaves the plan usage', async () => {
+  const { as } = await setup();
+  const o = (await as('m1').post('/api/orders').send(newOrder()).expect(201)).body;
+  await as('admin').patch(`/api/orders/${o.id}/return-fault`).send({ fault: 'courier' }).expect(409);
+  await as('c1').patch(`/api/orders/${o.id}/assign`).expect(200);
+  await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'IN_DELIVERY' }).expect(200);
+  await as('c1').patch(`/api/orders/${o.id}/status`).send({ status: 'RETURNED', note: 'العنوان غلط' }).expect(200);
+  const used = async () => (await as('m1').get('/api/merchants/me').expect(200)).body.usage.ordersThisMonth;
+  const before = await used();
+  await as('m1').patch(`/api/orders/${o.id}/return-fault`).send({ fault: 'courier' }).expect(403);
+  await as('admin').patch(`/api/orders/${o.id}/return-fault`).send({ fault: 'weather' }).expect(400);
+  await as('admin').patch(`/api/orders/${o.id}/return-fault`).send({ fault: 'customer' }).expect(200);
+  assert.equal(await used(), before);
+  assert.equal((await as('admin').patch(`/api/orders/${o.id}/return-fault`).send({ fault: 'courier' }).expect(200)).body.returnFault, 'courier');
+  assert.equal(await used(), before - 1);
+});
+
+test('couriers see where to collect the order; Business has 1,000 orders a month', async () => {
+  const { as, anon } = await setup();
+  const o = (await as('c1').get('/api/orders?scope=available').expect(200)).body.find((x) => x.id === 'ord-1001');
+  assert.equal(o.pickup.name, 'مطعم النور');
+  assert.ok(o.pickup.address && o.pickup.location.lat);
+  assert.equal(o.customerPhone, null);
+  assert.equal((await as('c1').get('/api/orders/ord-1001').expect(200)).body.pickup.name, 'مطعم النور');
+  assert.equal((await anon.get('/api/plans').expect(200)).body.find((p) => p.id === 'BUSINESS').monthlyOrderLimit, 1000);
+});
+
+test('demo data: 20 merchants and 20 couriers, four in each governorate, all able to sign in', async () => {
+  const { store, anon } = await setup();
+  for (const name of ['merchants', 'couriers']) {
+    const rows = await store.list(name);
+    assert.equal(rows.length, 20);
+    const per = {};
+    for (const r of rows) per[r.governorate] = (per[r.governorate] || 0) + 1;
+    assert.deepEqual(Object.values(per), [4, 4, 4, 4, 4]);
+  }
+  assert.equal((await store.list('orders')).length, 60);
+  for (const who of ['merchant20', 'courier20']) await anon.post('/api/auth/login').send({ email: `${who}@demo.local`, password: 'Demo@1234' }).expect(200);
+});
