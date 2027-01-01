@@ -78,6 +78,7 @@ function FindOrder() {
 const FOOT = {
   merchant: ['لسه معندكش حساب؟', 'افتح حساب لمحلك', '/signup'],
   courier: ['عايز تشتغل معانا؟', 'قدّم كمندوب', '/join'],
+  customer: ['عندك عفش أو بضاعة؟', 'اطلب عربية نقل', '/vehicle'],
 };
 
 export default function Login() {

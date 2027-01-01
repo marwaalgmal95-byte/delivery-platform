@@ -97,6 +97,7 @@ export const api = {
   vehicleJobs: () => request('/vehicle-requests'),
   takeVehicleJob: (id) => patch(`/vehicle-requests/${id}/assign`),
   finishVehicleJob: (id, status) => patch(`/vehicle-requests/${id}/status`, { status }),
+  releaseVehicleJob: (id) => patch(`/vehicle-requests/${id}/release`), // courier puts an assigned job back in the pool
 
   // admin / operations
   stats: () => request('/stats'),

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../../shared/api.js';
 import { governorateName } from '../../shared/governorates.js';
+import { fitView } from '../../shared/mapView.js';
 import MasarMap from '../../shared/MasarMap.jsx';
 import { STATUS_COLORS } from '../../shared/statusColors.js';
 import OrderNotFound from './OrderNotFound.jsx';
@@ -27,12 +28,6 @@ const ON_THE_WAY = ['ASSIGNED', 'IN_DELIVERY', 'DELAYED'];
 const OPEN = ['CREATED', ...ON_THE_WAY];
 
 const money = (n) => `${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.م`;
-// Centre and zoom that keep both points in view (degrees are enough here: every trip is inside one governorate).
-function view(points) {
-  const [a, b = a] = points;
-  const gap = Math.max(Math.abs(a.lat - b.lat), Math.abs(a.lng - b.lng), 0.01);
-  return { center: [(a.lat + b.lat) / 2, (a.lng + b.lng) / 2], zoom: Math.max(8, Math.min(14, Math.floor(7.3 - Math.log2(gap)))) };
-}
 const ago = (s) => (s < 10 ? 'دلوقتي' : s < 60 ? `من ${s} ثانية` : `من ${Math.floor(s / 60)} دقيقة`);
 
 function LastUpdate({ at }) {
@@ -146,7 +141,7 @@ function Tracking({ id }) {
             </div>
             {courier.ratingAvg > 0 && <span className="font-bold"><i className="bi bi-star-fill me-1 text-warning" aria-hidden="true" />{courier.ratingAvg}<span className="sr-only"> من 5</span></span>}
           </div>
-          {markers.length > 0 && <MasarMap markers={markers} {...view(markers)} height={240} />}
+          {markers.length > 0 && <MasarMap markers={markers} {...fitView(markers)} height={240} />}
         </section>
       )}
 
