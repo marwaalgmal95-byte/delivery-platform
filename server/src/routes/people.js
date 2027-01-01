@@ -5,6 +5,7 @@ import { check } from '../validate.js';
 import { requireRole } from '../auth.js';
 import { COURIER_STATUS, PLANS, planById } from '../constants.js';
 import { merchantUsage } from './orders.js';
+import { merchantStanding } from '../standing.js';
 import { config } from '../config.js';
 import { GOVERNORATE_IDS } from '../governorates.js';
 import { courierCash, merchantBalance, settleCourier } from '../ledger.js';
@@ -61,7 +62,7 @@ export function merchantRoutes(store) {
   r.get('/me', requireRole('merchant'), wrap(async (req, res) => {
     const m = await store.get('merchants', req.auth.merchantId);
     if (!m) throw notFound('Merchant');
-    res.json({ ...m, usage: await merchantUsage(store, m), plan: planById(m.subscription?.planId) });
+    res.json({ ...m, usage: await merchantUsage(store, m), plan: planById(m.subscription?.planId), standing: await merchantStanding(store, m.id) });
   }));
   r.get('/me/balance', requireRole('merchant'), wrap(async (req, res) => {
     res.json({ currency: config.currency, ...(await merchantBalance(store, req.auth.merchantId)) });
@@ -76,7 +77,7 @@ export function merchantRoutes(store) {
       .map(({ id, orderId, category, message, fault, resolution, createdAt, updatedAt }) => ({ id, orderId, category, message, fault, affectsRating: fault === 'merchant', resolution, createdAt, updatedAt }));
     const delivered = orders.filter((o) => o.status === 'DELIVERED').length;
     const against = items.filter((c) => c.affectsRating).length;
-    res.json({ rating: delivered ? Math.max(0, Math.round(50 * (1 - against / delivered)) / 10) : null, delivered, against, items });
+    res.json({ rating: delivered ? Math.max(0, Math.round(50 * (1 - against / delivered)) / 10) : null, delivered, against, items, standing: await merchantStanding(store, req.auth.merchantId) });
   }));
   r.patch('/me', requireRole('merchant'), wrap(async (req, res) => {
     const b = check(req.body, {

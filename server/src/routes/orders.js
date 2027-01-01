@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { wrap, badRequest, forbidden, notFound, conflict, planLimit } from '../errors.js';
+import { ApiError, wrap, badRequest, forbidden, notFound, conflict, planLimit } from '../errors.js';
 import { check } from '../validate.js';
 import { requireRole, newId } from '../auth.js';
 import { config } from '../config.js';
@@ -8,6 +8,7 @@ import { postOrder, courierCash } from '../ledger.js';
 import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispatch.js';
 import { readItems, takeStock, returnStock } from './products.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
+import { merchantStanding } from '../standing.js';
 import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById, RETURN_FAULTS } from '../constants.js';
 
 const now = () => new Date().toISOString();
@@ -109,6 +110,9 @@ export function orderRoutes(store) {
     if (sub.status === 'CANCELLED' || (sub.status === 'TRIAL' && sub.renewsAt < now())) {
       throw planLimit('Your subscription is not active. Choose a plan to keep creating orders.', { planId: sub.planId, status: sub.status });
     }
+    const standing = await merchantStanding(store, merchantId);
+    if (standing.level === 'BANNED') throw new ApiError(403, 'ACCOUNT_BANNED', 'This account is closed after repeated complaints.', { points: standing.points, bannedAt: standing.bannedAt });
+    if (standing.level === 'SUSPENDED') throw new ApiError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended for 3 days after complaints.', { points: standing.points, suspendedUntil: standing.suspendedUntil });
     const usage = await merchantUsage(store, merchant);
     if (usage.monthlyOrderLimit !== null && usage.ordersThisMonth >= usage.monthlyOrderLimit) {
       throw planLimit(`Your ${usage.planId} plan allows ${usage.monthlyOrderLimit} orders a month. Upgrade to continue.`, usage);
