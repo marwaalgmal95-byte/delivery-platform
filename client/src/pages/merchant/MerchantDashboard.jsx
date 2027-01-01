@@ -21,6 +21,7 @@ import OrderDetails from './OrderDetails.jsx';
 import RatingPage from './RatingPage.jsx';
 import SuccessAlert from './SuccessAlert.jsx';
 import MerchantShell, { ThemeToggle } from './MerchantShell.jsx';
+import PointsCard from './PointsCard.jsx';
 
 const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
@@ -91,6 +92,8 @@ export default function MerchantDashboard() {
           <button type="button" className="btn btn-masar-outline min-h-9 bg-card" onClick={retry}>جرّب تاني</button>
         </div>
       )}
+
+      {view !== 'rating' && <PointsCard standing={account.merchant?.standing} />}
 
       <nav className="flex gap-1 rounded-btn bg-card p-1 shadow-sm justify-self-start" aria-label="أقسام لوحة التاجر">
         {VIEWS.map((v) => (

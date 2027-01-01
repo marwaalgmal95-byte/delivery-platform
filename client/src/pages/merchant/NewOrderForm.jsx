@@ -11,6 +11,7 @@ import LocationPicker from './LocationPicker.jsx';
 import { friendlyError } from './friendlyError.js';
 import ProductPicker from './ProductPicker.jsx';
 import { useCatalog } from './useCatalog.js';
+import { blockedByError, blockedText } from './points.js';
 
 const EMPTY = { customerName: '', customerPhone: '', customerPhoneAlt: '', address: '', amount: '', notes: '' };
 
@@ -158,7 +159,10 @@ export default function NewOrderForm({ merchant, onCreated }) {
       });
     } catch (err) {
       setBusy(false);
-      if (err.code === 'PLAN_LIMIT_REACHED') {
+      if (blockedByError(err)) {
+        setResult({ tone: 'danger', text: blockedByError(err) });
+        onCreated?.(); // reloads the account, so the points card and the lock show up
+      } else if (err.code === 'PLAN_LIMIT_REACHED') {
         // details.status is set when the plan isn't active (trial over or cancelled); otherwise the monthly limit is used up
         const why = err.details?.status === 'CANCELLED' ? 'اشتراكك ملغي.' : err.details?.status === 'TRIAL' ? 'التجربة المجانية خلصت.' : 'خلصت طلبات باقتك الشهر ده.';
         setResult({ tone: 'danger', text: why, planLimit: true });
@@ -194,6 +198,20 @@ export default function NewOrderForm({ merchant, onCreated }) {
   }
 
   const tone = { success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-ink', danger: 'bg-danger-soft text-danger' };
+
+  const blocked = blockedText(merchant?.standing);
+  if (blocked) {
+    return (
+      <div className="grid gap-3">
+        <h2>طلب جديد</h2>
+        <div className="grid justify-items-center gap-2 rounded-btn bg-danger-soft p-5 text-center text-danger" role="alert">
+          <i className="bi bi-lock-fill text-3xl" aria-hidden="true" />
+          <p className="font-semibold">{blocked}</p>
+        </div>
+        <Link to="/merchant?view=rating" className="btn btn-masar-outline">شوف نقاطك</Link>
+      </div>
+    );
+  }
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>

@@ -2,12 +2,83 @@
 // GET /merchants/me/feedback → { rating, delivered, against, items }. Operations review each customer
 // complaint and set whose fault it was; only the product's fault (fault === 'merchant') lowers the rating:
 // rating = 5 × (1 − against ÷ delivered), null while nothing was delivered.
+// `standing` = the merchant's points (out of 100), their rules and every change (PointsCard.jsx, points.js).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../shared/api.js';
 import { formatDate } from '../../shared/format.js';
 import { friendlyError } from './friendlyError.js';
 import { CATEGORY } from './useMyComplaints.js';
+import PointsCard from './PointsCard.jsx';
+
+// How each change to the points reads in the list
+function changeText(h) {
+  if (h.kind === 'rating') return `تقييم ${h.stars} نجوم من عميل`;
+  return `شكوى: ${CATEGORY[h.category] || h.category}`;
+}
+const OUTCOME = { SUSPENDED: 'الحساب اتوقف 3 أيام', BANNED: 'الحساب اتقفل نهائي', PROBATION_OVER: 'خلصت فترة الملاحظة' };
+
+// The rules, then every change to the points, newest first
+function PointsSection({ standing: s }) {
+  const [all, setAll] = useState(false);
+  const history = all ? s.history : s.history.slice(0, 6);
+  const rules = [
+    ['PREP_DELAY', s.rules.byCategory.PREP_DELAY], ['WRONG_ITEM', s.rules.byCategory.WRONG_ITEM],
+    ['MISSING_ITEMS', s.rules.byCategory.MISSING_ITEMS], ['BAD_TASTE', s.rules.byCategory.BAD_TASTE],
+  ];
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="card grid gap-3 p-5" aria-labelledby="points-history">
+        <h2 id="points-history" className="text-lg">اللي غيّر نقاطك</h2>
+        {s.history.length === 0 ? (
+          <p className="rounded-btn bg-page p-4 text-center text-muted">نقاطك ماتغيّرتش. مفيش شكاوى اتقررت عليك ولا تقييمات 4 أو 5 نجوم لحد دلوقتي.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {history.map((h, i) => (
+              <li key={`${h.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-line p-3">
+                <div className="grid gap-0.5">
+                  <b>{changeText(h)}</b>
+                  <span className="masar-meta">
+                    <Link to={`/merchant?order=${encodeURIComponent(h.orderId)}`} className="font-semibold text-primary hover:underline" dir="ltr">{h.orderId}</Link>
+                    {' · '}<span dir="ltr">{formatDate(h.at)}</span>
+                    {h.outcome && <b className={h.outcome === 'PROBATION_OVER' ? 'text-success' : 'text-danger'}> · {OUTCOME[h.outcome]}</b>}
+                  </span>
+                </div>
+                <div className="text-end">
+                  <b className={`text-lg ${h.delta < 0 ? 'text-danger' : 'text-success'}`} dir="ltr">{h.delta > 0 ? '+' : '−'}{Math.abs(h.delta)}</b>
+                  <p className="masar-meta">بقى معاك {h.points}{h.delta > 0 && h.change < h.delta ? ' (الحد 100)' : ''}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {s.history.length > 6 && (
+          <button type="button" className="btn btn-masar-outline min-h-9 justify-self-center text-sm" onClick={() => setAll((v) => !v)}>
+            {all ? 'اعرض أقل' : `اعرض الكل (${s.history.length})`}
+          </button>
+        )}
+      </section>
+
+      <section className="card grid gap-3 p-5" aria-labelledby="points-rules">
+        <h2 id="points-rules" className="text-lg">النقاط بتتحسب إزاي</h2>
+        <p className="text-sm text-muted">كل محل بيبدأ بـ {s.max} نقطة، وده الحد الأقصى. الشكوى مابتخصمش غير لما العمليات تقرر إن المشكلة من عندك.</p>
+        <ul className="grid gap-1.5 text-sm">
+          {rules.map(([c, n]) => (
+            <li key={c} className="flex justify-between gap-2"><span>{CATEGORY[c]}</span><b className="text-danger" dir="ltr">−{n}</b></li>
+          ))}
+          <li className="flex justify-between gap-2"><span>أي شكوى تانية من غلطك</span><b className="text-danger" dir="ltr">−{s.rules.otherCategory}</b></li>
+          <li className="flex justify-between gap-2 border-t border-line pt-1.5"><span>تقييم 5 نجوم</span><b className="text-success" dir="ltr">+{s.rules.rating[5]}</b></li>
+          <li className="flex justify-between gap-2"><span>تقييم 4 نجوم</span><b className="text-success" dir="ltr">+{s.rules.rating[4]}</b></li>
+        </ul>
+        <ul className="grid gap-1.5 rounded-btn bg-page p-3 text-sm">
+          <li><b>{s.warnAt} أو أقل:</b> تحذير.</li>
+          <li><b>{s.suspendAt} أو أقل:</b> إيقاف {s.suspendDays} أيام من غير طلبات جديدة.</li>
+          <li><b>بعد الإيقاف:</b> أي شكوى من غلطك قبل ما ترجع فوق {s.warnAt} بتقفل الحساب نهائي.</li>
+        </ul>
+      </section>
+    </div>
+  );
+}
 
 const FAULTS = [
   { id: 'merchant', label: 'من المنتج', hint: 'بتنزّل تقييمك', tone: 'bg-danger', text: 'text-danger' },
@@ -88,6 +159,9 @@ export default function RatingPage() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {/* Points (shown once the server sends them) */}
+      {data.standing && <><PointsCard standing={data.standing} onRatingPage /><PointsSection standing={data.standing} /></>}
+
       {/* The rating */}
       <section className="card grid gap-4 p-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-center" aria-labelledby="rating-title">
         <h2 id="rating-title" className="sr-only">تقييمك</h2>
