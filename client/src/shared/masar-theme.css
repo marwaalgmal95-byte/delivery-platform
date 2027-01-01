@@ -91,3 +91,8 @@
 .masar-rise { animation: masar-rise 0.4s ease-out; }
 @keyframes masar-rise { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .masar-rise { animation: none; } }
+
+/* The route on the sign-in pages draws itself once */
+.auth-route { stroke-dasharray: 100; animation: auth-route 1.2s ease-out; }
+@keyframes auth-route { from { stroke-dashoffset: 100; } }
+@media (prefers-reduced-motion: reduce) { .auth-route { animation: none; } }

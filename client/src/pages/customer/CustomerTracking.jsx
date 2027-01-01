@@ -21,7 +21,7 @@ const NOW = {
   DELAYED: { icon: 'bi-clock-history', title: 'هيتأخر شوية', text: 'طلبك لسه مع المندوب وجاي. معلش على التأخير.' },
   DELIVERED: { icon: 'bi-check2-circle', title: 'طلبك اتسلّم', text: 'شكرًا إنك طلبت عن طريق مسار.' },
   RETURNED: { icon: 'bi-arrow-return-left', title: 'الطلب رجع للمحل', text: 'التوصيل ما تمّش. كلّم المحل لو عايز تطلب تاني.' },
-  CANCELLED: { icon: 'bi-x-circle', title: 'الطلب اتلغى', text: 'مش مطلوب منك تدفع حاجة.' },
+  CANCELLED: { icon: 'bi-x-circle', title: 'الطلب اتلغى', text: 'مش هيوصلك مندوب. كلّم المحل لو محتاج حاجة.' },
 };
 const ON_THE_WAY = ['ASSIGNED', 'IN_DELIVERY', 'DELAYED'];
 const OPEN = ['CREATED', ...ON_THE_WAY];
@@ -102,6 +102,7 @@ function Tracking({ id }) {
     courier?.location && { id: 'courier', ...courier.location, kind: order.status === 'DELAYED' ? 'late' : 'moving', label: courier.name },
   ].filter(Boolean);
   const total = (order.amount || 0) + (order.deliveryFee || 0);
+  const paid = order.paymentMethod === 'CARD';
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -157,7 +158,7 @@ function Tracking({ id }) {
           <div className="flex justify-between gap-4"><dt className="text-muted">تمن الطلب</dt><dd>{money(order.amount)}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-muted">التوصيل</dt><dd>{money(order.deliveryFee)}</dd></div>
           {!['RETURNED', 'CANCELLED'].includes(order.status) && (
-            <div className="flex justify-between gap-4 border-t border-line pt-2 text-base font-bold"><dt>{order.status === 'DELIVERED' ? 'المدفوع' : 'هتدفع عند الاستلام'}</dt><dd>{money(total)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-line pt-2 text-base font-bold"><dt>{paid ? 'مدفوع بالفيزا' : order.status === 'DELIVERED' ? 'المدفوع' : 'هتدفع عند الاستلام'}</dt><dd>{money(total)}</dd></div>
           )}
         </dl>
       </section>

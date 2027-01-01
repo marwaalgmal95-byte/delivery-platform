@@ -5,7 +5,9 @@
 // After a suspension the merchant is on probation until back above 60: one more merchant-fault complaint
 // in that time, or dropping to 50 a second time, closes the account for good.
 //
-// Nothing is stored: the standing is replayed from the complaints and ratings each time, so it is
+// Operations can lift a suspension or a closure (kind 'reset'): the merchant comes back just above the warning line, with a clean slate.
+//
+// Apart from those resets nothing is stored: the standing is replayed from the complaints and ratings each time, so it is
 // always in step with what operations decided and needs no migration.
 import { MERCHANT_POINTS as P } from './constants.js';
 
@@ -28,7 +30,14 @@ export function replayStanding(events, now = new Date().toISOString()) {
 
   for (const e of [...events].sort((a, b) => a.at.localeCompare(b.at))) {
     endSuspension(e.at);
-    if (level === 'BANNED') break;
+    if (e.kind === 'reset') {
+      const before = points;
+      points = Math.max(points, P.warnAt + 1);
+      level = 'GOOD'; suspensions = 0; suspendedUntil = null; bannedAt = null;
+      history.push({ at: e.at, kind: 'reset', delta: points - before, change: points - before, points, outcome: 'REINSTATED' });
+      continue;
+    }
+    if (level === 'BANNED') continue; // only operations can reopen it
     const delta = e.kind === 'complaint' ? -complaintPoints(e.category) : (P.rating[e.stars] || 0);
     if (!delta) continue;
     const before = points;
@@ -61,5 +70,6 @@ export async function merchantStanding(store, merchantId, now) {
     .map((c) => ({ at: c.updatedAt, kind: 'complaint', category: c.category, orderId: c.orderId }));
   const ratings = (await store.list('ratings', { merchantId }))
     .map((r) => ({ at: r.createdAt, kind: 'rating', stars: r.stars, orderId: r.orderId }));
-  return replayStanding([...complaints, ...ratings], now);
+  const resets = ((await store.get('merchants', merchantId))?.standingResets || []).map((x) => ({ at: x.at, kind: 'reset' }));
+  return replayStanding([...complaints, ...ratings, ...resets], now);
 }

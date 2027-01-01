@@ -5,7 +5,7 @@ import { formatDate } from '../../shared/format.js';
 import { Messages, ReplyBox, SUPPORT_TYPE, SupportChip, useSupport } from '../../shared/support.jsx';
 
 const FAULT = { merchant: 'التاجر أو المنتج', courier: 'المندوب', customer: 'العميل', platform: 'المنصة' };
-const CATEGORY = { DELAY: 'تأخير', DAMAGED: 'طلب تالف', BEHAVIOUR: 'سلوك', PAYMENT: 'فلوس', WRONG_ITEM: 'صنف غلط', OTHER: 'حاجة تانية' };
+const CATEGORY = { DELAY: 'تأخير', DAMAGED: 'طلب تالف', BEHAVIOUR: 'سلوك', PAYMENT: 'فلوس', WRONG_ITEM: 'صنف غلط', OTHER: 'حاجة تانية', PREP_DELAY: 'تأخير في التحضير', MISSING_ITEMS: 'طلب ناقص', BAD_TASTE: 'طعم وحش' };
 
 function Inbox() {
   const support = useSupport(10000);
@@ -59,6 +59,7 @@ function Decision({ complaint, onDone }) {
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="المشكلة من مين؟">
         {Object.entries(FAULT).map(([id, label]) => <label key={id} className={`cursor-pointer rounded-full border px-3 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${fault === id ? 'border-primary bg-primary text-white' : 'border-line'}`}><input type="radio" className="sr-only" name={`fault-${complaint.id}`} checked={fault === id} onChange={() => setFault(id)} />{label}</label>)}
       </div>
+      {fault === 'merchant' && <p className="masar-meta">ده بيخصم من نقاط التاجر، وممكن يوقف حسابه.</p>}
       <input className="input" maxLength={1000} placeholder="اللي اتعمل في الشكوى" aria-label="اللي اتعمل في الشكوى" value={note} onChange={(e) => setNote(e.target.value)} />
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
       <div className="flex gap-2"><button type="button" className="btn btn-masar-primary min-h-9" disabled={busy} onClick={() => save('RESOLVED')}>اتحلّت</button><button type="button" className="btn btn-masar-outline min-h-9" disabled={busy} onClick={() => save('REJECTED')}>مش صحيحة</button></div>
@@ -127,15 +128,56 @@ function Returns() {
   );
 }
 
+const LEVEL = { GOOD: ['سليم', 'text-success'], WARNING: ['تحذير', 'text-warning'], SUSPENDED: ['موقوف', 'text-danger'], PROBATION: ['تحت الملاحظة', 'text-warning'], BANNED: ['مقفول', 'text-danger'] };
+
+function Reinstate({ merchant, onDone }) {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    if (!note.trim()) { setError('اكتب سبب الفك.'); return; }
+    setBusy(true); setError('');
+    try { await api.reinstateMerchant(merchant.id, note.trim()); onDone(); } catch { setError('ما اتحفظش. جرّب تاني.'); setBusy(false); }
+  }
+  return (
+    <form className="mt-3 grid gap-2 border-t border-line pt-3" onSubmit={submit}>
+      <div className="flex gap-2"><input className="input" maxLength={300} placeholder="سبب الفك" aria-label={`سبب فك ${merchant.name}`} value={note} onChange={(e) => setNote(e.target.value)} /><button type="submit" className="btn btn-masar-primary whitespace-nowrap" disabled={busy}>رجّع الحساب</button></div>
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+function Standings() {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(false);
+  const load = useCallback(async () => { try { setRows(await api.merchantStandings()); setError(false); } catch { setError(true); } }, []);
+  useEffect(() => { load(); }, [load]);
+  if (error) return <p className="card p-4 text-danger" role="alert">حصلت مشكلة. <button type="button" className="underline" onClick={load}>جرّب تاني</button></p>;
+  if (!rows) return <p className="masar-meta">بنحمّل…</p>;
+  if (!rows.length) return <p className="card masar-meta p-4">كل التجار معاهم 100 نقطة.</p>;
+  return (
+    <ul className="grid gap-3 lg:grid-cols-2">
+      {rows.map((m) => (
+        <li key={m.id} className="card p-4">
+          <div className="flex items-center justify-between gap-2"><b>{m.name}</b><span><b className="text-lg">{m.standing.points}</b> من {m.standing.max}</span></div>
+          <p className={LEVEL[m.standing.level][1]}>{LEVEL[m.standing.level][0]}{m.standing.suspendedUntil && <> لحد <span dir="ltr">{formatDate(m.standing.suspendedUntil)}</span></>}</p>
+          {['SUSPENDED', 'PROBATION', 'BANNED'].includes(m.standing.level) && <Reinstate merchant={m} onDone={load} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function SupportInbox() {
   const [tab, setTab] = useState('messages');
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <h1>الرسايل والشكاوى</h1>
-      <nav className="flex gap-1 justify-self-start rounded-btn bg-card p-1">
-        {[['messages', 'رسايل التجار'], ['complaints', 'شكاوى العملاء'], ['returns', 'المرتجعات']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={`btn min-h-9 ${tab === id ? 'btn-masar-primary' : 'text-muted hover:text-ink'}`} onClick={() => setTab(id)}>{label}</button>)}
+      <nav className="flex max-w-full gap-1 justify-self-start overflow-x-auto rounded-btn bg-card p-1">
+        {[['messages', 'رسايل التجار'], ['complaints', 'شكاوى العملاء'], ['returns', 'المرتجعات'], ['points', 'نقاط التجار']].map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={`btn min-h-9 ${tab === id ? 'btn-masar-primary' : 'text-muted hover:text-ink'}`} onClick={() => setTab(id)}>{label}</button>)}
       </nav>
-      {tab === 'messages' ? <Inbox /> : tab === 'returns' ? <Returns /> : <CustomerComplaints />}
+      {tab === 'messages' ? <Inbox /> : tab === 'returns' ? <Returns /> : tab === 'points' ? <Standings /> : <CustomerComplaints />}
     </div>
   );
 }

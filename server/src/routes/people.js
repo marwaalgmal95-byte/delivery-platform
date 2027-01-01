@@ -1,6 +1,6 @@
 // Couriers, merchants (tenants) and SaaS subscriptions.
 import { Router } from 'express';
-import { wrap, badRequest, notFound } from '../errors.js';
+import { wrap, badRequest, conflict, notFound } from '../errors.js';
 import { check } from '../validate.js';
 import { requireRole } from '../auth.js';
 import { COURIER_STATUS, PLANS, planById } from '../constants.js';
@@ -78,6 +78,19 @@ export function merchantRoutes(store) {
     const delivered = orders.filter((o) => o.status === 'DELIVERED').length;
     const against = items.filter((c) => c.affectsRating).length;
     res.json({ rating: delivered ? Math.max(0, Math.round(50 * (1 - against / delivered)) / 10) : null, delivered, against, items, standing: await merchantStanding(store, req.auth.merchantId) });
+  }));
+  // Operations: merchants who lost points, lowest first, and lifting a suspension or closure.
+  r.get('/standings', requireRole('admin'), wrap(async (_req, res) => {
+    const rows = await Promise.all((await store.list('merchants')).map(async (m) => ({ id: m.id, name: m.name, governorate: m.governorate, standing: await merchantStanding(store, m.id) })));
+    res.json(rows.filter((x) => x.standing.points < x.standing.max).sort((a, b) => a.standing.points - b.standing.points));
+  }));
+  r.post('/:id/reinstate', requireRole('admin'), wrap(async (req, res) => {
+    const { note } = check(req.body, { note: { type: 'string', required: true, max: 300 } });
+    const m = await store.get('merchants', req.params.id);
+    if (!m) throw notFound('Merchant');
+    if (!['SUSPENDED', 'PROBATION', 'BANNED'].includes((await merchantStanding(store, m.id)).level)) throw conflict('This account is not suspended or closed', null, 'NOT_SUSPENDED');
+    await store.update('merchants', m.id, { standingResets: [...(m.standingResets || []), { at: now(), by: req.auth.userId, note }], updatedAt: now() });
+    res.json({ id: m.id, name: m.name, standing: await merchantStanding(store, m.id) });
   }));
   r.patch('/me', requireRole('merchant'), wrap(async (req, res) => {
     const b = check(req.body, {

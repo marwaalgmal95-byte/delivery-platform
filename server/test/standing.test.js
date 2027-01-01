@@ -56,3 +56,29 @@ test('points: a suspended merchant cannot create orders; /me and /me/feedback sh
   assert.equal(r.body.error.code, 'ACCOUNT_SUSPENDED');
   await as('m2').post('/api/orders').send(newOrder()).expect(201); // other merchants are not touched
 });
+
+test('points: operations reopen a closed account; the public tracking page knows a card order is paid', async () => {
+  const at = (d) => new Date(Date.UTC(2027, 0, d)).toISOString();
+  const c = (d, category) => ({ at: at(d), kind: 'complaint', category, orderId: 'o' });
+  const closed = [c(1, 'BAD_TASTE'), c(2, 'BAD_TASTE'), c(3, 'WRONG_ITEM'), c(8, 'DELAY')];
+  assert.equal(replayStanding(closed, at(9)).level, 'BANNED');
+  const back = replayStanding([...closed, { at: at(10), kind: 'reset' }], at(11));
+  assert.equal(back.points, 61);
+  assert.equal(back.level, 'GOOD');
+
+  const { store, as, anon } = await setup();
+  const mine = await store.list('orders', { merchantId: 'm1' });
+  for (const [i, category] of ['BAD_TASTE', 'BAD_TASTE', 'WRONG_ITEM'].entries()) {
+    await store.insert('complaints', { id: `cmp-r${i}`, orderId: mine[0].id, fromRole: 'customer', category, message: 'x', status: 'RESOLVED', fault: 'merchant', resolution: 'x', createdAt: new Date(Date.now() - 60000).toISOString(), updatedAt: new Date(Date.now() - 60000).toISOString() });
+  }
+  await as('m1').post('/api/orders').send(newOrder()).expect(403);
+  await as('m1').post('/api/merchants/m1/reinstate').send({ note: 'x' }).expect(403);
+  await as('admin').post('/api/merchants/m1/reinstate').send({}).expect(400);
+  assert.equal((await as('admin').get('/api/merchants/standings').expect(200)).body[0].id, 'm1');
+  await as('admin').post('/api/merchants/m1/reinstate').send({ note: 'قرار اتراجع' }).expect(200);
+  await as('admin').post('/api/merchants/m1/reinstate').send({ note: 'تاني' }).expect(409);
+  const o = (await as('m1').post('/api/orders').send(newOrder({ paymentMethod: 'CARD' })).expect(201)).body;
+  const seen = (await anon.get(`/api/track/${o.trackingToken}`)).body;
+  assert.equal(seen.paymentMethod, 'CARD');
+  assert.equal(seen.collectOnDelivery, 0);
+});

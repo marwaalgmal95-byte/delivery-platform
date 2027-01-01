@@ -13,10 +13,11 @@ import PointsCard from './PointsCard.jsx';
 
 // How each change to the points reads in the list
 function changeText(h) {
+  if (h.kind === 'reset') return 'العمليات راجعت حسابك';
   if (h.kind === 'rating') return `تقييم ${h.stars} نجوم من عميل`;
   return `شكوى: ${CATEGORY[h.category] || h.category}`;
 }
-const OUTCOME = { SUSPENDED: 'الحساب اتوقف 3 أيام', BANNED: 'الحساب اتقفل نهائي', PROBATION_OVER: 'خلصت فترة الملاحظة' };
+const OUTCOME = { SUSPENDED: 'الحساب اتوقف 3 أيام', BANNED: 'الحساب اتقفل نهائي', PROBATION_OVER: 'خلصت فترة الملاحظة', REINSTATED: 'الحساب رجع يشتغل' };
 
 // The rules, then every change to the points, newest first
 function PointsSection({ standing: s }) {
@@ -41,7 +42,7 @@ function PointsSection({ standing: s }) {
                   <span className="masar-meta">
                     <Link to={`/merchant?order=${encodeURIComponent(h.orderId)}`} className="font-semibold text-primary hover:underline" dir="ltr">{h.orderId}</Link>
                     {' · '}<span dir="ltr">{formatDate(h.at)}</span>
-                    {h.outcome && <b className={h.outcome === 'PROBATION_OVER' ? 'text-success' : 'text-danger'}> · {OUTCOME[h.outcome]}</b>}
+                    {h.outcome && <b className={['PROBATION_OVER', 'REINSTATED'].includes(h.outcome) ? 'text-success' : 'text-danger'}> · {OUTCOME[h.outcome]}</b>}
                   </span>
                 </div>
                 <div className="text-end">
