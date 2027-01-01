@@ -27,6 +27,7 @@ import StatusBadge from "../../shared/StatusBadge.jsx";
 import { governorateName } from "../../shared/governorates.js";
 import MasarMap from "../../shared/MasarMap.jsx";
 import { sendLocation, startLocationSync } from "../../shared/locationQueue.js";
+import VehicleJobsScreen from "./VehicleJobsScreen.jsx";
 
 /* ---------- 1) الـAPI والأدوات ---------- */
 
@@ -239,6 +240,14 @@ const icons = {
       <circle cx="5.5" cy="17.5" r="3.5" />
       <circle cx="18.5" cy="17.5" r="3.5" />
       <path d="M15 17.5 10 8h3l3 9.5M6 8h4M9 8l2 5" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M3 7h10v9H3z" />
+      <path d="M13 11h3.5L20 14v2h-7" />
+      <circle cx="7" cy="18.5" r="1.8" />
+      <circle cx="17" cy="18.5" r="1.8" />
     </>
   ),
   refresh: (
@@ -1615,6 +1624,12 @@ function BottomBar({ tab, onTabChange, courier, deliveredCount }) {
             onClick={() => onTabChange("map")}
           />
           <Tab
+            icon="truck"
+            label="النقل"
+            active={tab === "vehicle"}
+            onClick={() => onTabChange("vehicle")}
+          />
+          <Tab
             icon="wallet"
             label="المحفظة"
             active={tab === "wallet"}
@@ -2130,6 +2145,14 @@ export default function CourierApp() {
             onReturn={returnOrder}
             busyId={busyId}
             onGoOrders={() => setTab("orders")}
+          />
+        )}
+
+        {tab === "vehicle" && (
+          <VehicleJobsScreen
+            courier={courier}
+            onCourierChange={setCourier}
+            onNotice={setNotice}
           />
         )}
 
