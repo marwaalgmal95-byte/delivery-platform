@@ -11,8 +11,10 @@ import LocationPicker from './LocationPicker.jsx';
 import { friendlyError } from './friendlyError.js';
 import ProductPicker from './ProductPicker.jsx';
 import { useCatalog } from './useCatalog.js';
+import { blockedByError, blockedText } from './points.js';
+import { PAYMENT } from './payment.js';
 
-const EMPTY = { customerName: '', customerPhone: '', customerPhoneAlt: '', address: '', amount: '', notes: '' };
+const EMPTY = { customerName: '', customerPhone: '', customerPhoneAlt: '', address: '', amount: '', notes: '', paymentMethod: 'CASH' };
 
 // Arabic-Indic digits (٠١٢) → 0-9, then drop spaces and dashes, like the API does.
 const toLatin = (s) => s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -59,17 +61,37 @@ function Field({ id, label, error, children }) {
   );
 }
 
-// What the courier collects: goods + delivery fee.
-function TotalLine({ amount, quote }) {
+// Cash or card. Card = paid before delivery, so the courier collects nothing.
+function PaymentChoice({ value, onChange }) {
+  return (
+    <fieldset>
+      <legend className="label">طريقة الدفع</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {Object.entries(PAYMENT).map(([id, p]) => (
+          <label key={id} className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-btn border-2 px-3 font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-primary ${value === id ? 'border-primary bg-info-soft text-primary' : 'border-line hover:border-primary/60'}`}>
+            <input type="radio" name="order-payment" value={id} checked={value === id} onChange={() => onChange(id)} className="sr-only" />
+            <i className={`bi ${p.icon} text-lg`} aria-hidden="true" />{p.long}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+// What the customer pays, and what the courier collects (nothing when paid by card).
+function TotalLine({ amount, quote, card }) {
   const goods = Number(toLatin(amount));
   if (amount.trim() === '' || Number.isNaN(goods) || goods < 0) return null;
   const fee = quote && !quote.error ? quote.deliveryFee : null;
   return (
     <div className="flex items-center justify-between gap-2 rounded-btn bg-page px-3 py-2">
-      <span className="text-muted">الإجمالي على العميل</span>
+      <span className="text-muted">{card ? 'العميل دفع للمنصة بالفيزا' : 'المندوب هيحصّل كاش ويحوّله للمنصة'}</span>
       <span className="text-end">
         <strong>{fee == null ? `${formatMoney(goods)} + التوصيل` : formatMoney(goods + fee)}</strong>
-        <span className="masar-meta block">{fee == null ? 'حدد الموقع عشان نحسب التوصيل' : 'المبلغ + رسوم التوصيل'}</span>
+        <span className="masar-meta block">
+          {fee == null ? 'حدد الموقع عشان نحسب التوصيل' : card ? 'المبلغ + التوصيل · المندوب مش هيحصّل حاجة' : 'المبلغ + رسوم التوصيل'}
+        </span>
+        <span className="masar-meta block">في الحالتين فلوسك بتوصلك من المنصة</span>
       </span>
     </div>
   );
@@ -155,10 +177,14 @@ export default function NewOrderForm({ merchant, onCreated }) {
         ...(fromProducts ? { items: picked.map((p) => ({ productId: p.id, qty: qty[p.id] })) } : { amount: Number(toLatin(amountValue)) }),
         location: location || undefined,
         notes: notesValue || undefined,
+        paymentMethod: form.paymentMethod,
       });
     } catch (err) {
       setBusy(false);
-      if (err.code === 'PLAN_LIMIT_REACHED') {
+      if (blockedByError(err)) {
+        setResult({ tone: 'danger', text: blockedByError(err) });
+        onCreated?.(); // reloads the account, so the points card and the lock show up
+      } else if (err.code === 'PLAN_LIMIT_REACHED') {
         // details.status is set when the plan isn't active (trial over or cancelled); otherwise the monthly limit is used up
         const why = err.details?.status === 'CANCELLED' ? 'اشتراكك ملغي.' : err.details?.status === 'TRIAL' ? 'التجربة المجانية خلصت.' : 'خلصت طلبات باقتك الشهر ده.';
         setResult({ tone: 'danger', text: why, planLimit: true });
@@ -194,6 +220,20 @@ export default function NewOrderForm({ merchant, onCreated }) {
   }
 
   const tone = { success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-ink', danger: 'bg-danger-soft text-danger' };
+
+  const blocked = blockedText(merchant?.standing);
+  if (blocked) {
+    return (
+      <div className="grid gap-3">
+        <h2>طلب جديد</h2>
+        <div className="grid justify-items-center gap-2 rounded-btn bg-danger-soft p-5 text-center text-danger" role="alert">
+          <i className="bi bi-lock-fill text-3xl" aria-hidden="true" />
+          <p className="font-semibold">{blocked}</p>
+        </div>
+        <Link to="/merchant?view=rating" className="btn btn-masar-outline">شوف نقاطك</Link>
+      </div>
+    );
+  }
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate>
@@ -256,7 +296,9 @@ export default function NewOrderForm({ merchant, onCreated }) {
         </div>
       </div>
 
-      <TotalLine amount={amountValue} quote={quote} />
+      <PaymentChoice value={form.paymentMethod} onChange={(paymentMethod) => setForm((f) => ({ ...f, paymentMethod }))} />
+
+      <TotalLine amount={amountValue} quote={quote} card={form.paymentMethod === 'CARD'} />
 
       <Field id="order-notes" label="ملاحظات للمندوب (اختياري)" error={errors.notes}>
         <textarea {...input('notes', { rows: 2, maxLength: 300 })} />

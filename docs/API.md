@@ -97,6 +97,8 @@ For couriers, `GET /orders` and `GET /orders/:id` add `pickup: { name, address, 
 | GET | `/plans` | → `[{ id, name, price, monthlyOrderLimit, commissionPct, features }]` | public |
 | GET | `/merchants/me` | → merchant + `subscription` + `usage { ordersThisMonth, monthlyOrderLimit }` | merchant |
 | PATCH | `/merchants/me` | `{ name?, phone?, address?, location?, returnPolicyAccepted? }` | merchant |
+| GET | `/merchants/standings` | merchants below 100 points, lowest first | admin |
+| POST | `/merchants/:id/reinstate` | `{ note }` — lifts a suspension, probation or closure; the merchant returns with at least 61 points | admin |
 | POST | `/merchants/me/subscription` | `{ planId, dedicatedCouriers? }` (Fleet needs 1–50) — simulated payment | merchant |
 | POST | `/merchants/me/subscription/cancel` | | merchant |
 | GET | `/merchants` | all tenants with usage | admin |

@@ -12,6 +12,7 @@ import StatusCell from './StatusCell.jsx';
 import { useClock } from './useClock.js';
 import { awaitingCourier } from './orderTiming.js';
 import { friendlyError } from './friendlyError.js';
+import PaymentChip from './PaymentChip.jsx';
 
 const WITH_COURIER = new Set(['ASSIGNED', 'IN_DELIVERY', 'DELAYED']);
 const ESCALATED = 'مفيش مندوب قريب دلوقتي، والعمليات بتتابع.';
@@ -141,7 +142,10 @@ export default function OrdersTable({ orders, loading, error, onChange, merchant
                           <p className="truncate font-semibold">{o.customerName}</p>
                           <p className="masar-meta truncate">{o.address}</p>
                         </div>
-                        <p className="font-bold whitespace-nowrap">{formatMoney(o.amount)}</p>
+                        <div className="grid justify-items-end gap-1">
+                          <p className="font-bold whitespace-nowrap">{formatMoney(o.amount)}</p>
+                          <PaymentChip order={o} />
+                        </div>
                       </div>
                       <p className="masar-meta mt-1" dir="ltr"><Link to={`/merchant?order=${encodeURIComponent(o.id)}`} className="font-semibold text-primary hover:underline">{o.id}</Link> · {formatDate(o.createdAt)}</p>
                       <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
@@ -209,7 +213,10 @@ export default function OrdersTable({ orders, loading, error, onChange, merchant
                       <span className="block truncate">{o.customerName}</span>
                       <span className="masar-meta block truncate" title={o.address}>{o.address}</span>
                     </td>
-                    <td className="whitespace-nowrap">{formatMoney(o.amount)}</td>
+                    <td className="whitespace-nowrap">
+                      <span className="block">{formatMoney(o.amount)}</span>
+                      <PaymentChip order={o} />
+                    </td>
                     <td><StatusCell order={o} now={now} sla={sla} /></td>
                     <td className="text-end">
                       {isNew

@@ -133,7 +133,10 @@ function shortId(id) {
 }
 
 /* الكاش اللي المندوب بياخده من العميل: تمن الطلب + مصاريف التوصيل */
-const collectAmount = (o) => Math.round(((o.amount || 0) + (o.deliveryFee || 0)) * 100) / 100;
+const collectAmount = (o) =>
+  o.collectOnDelivery ?? Math.round(((o.amount || 0) + (o.deliveryFee || 0)) * 100) / 100;
+const isPaid = (o) => o.paymentMethod === "CARD";
+const collectText = (o) => (isPaid(o) ? "مدفوع بالفيزا" : collectAmount(o) + " ج.م");
 
 const VEHICLE = {
   bicycle: "دراجة",
@@ -625,7 +628,7 @@ function OrdersScreen({
                   <Icon name="cash" size={15} />
                   المطلوب تحصيله
                 </span>
-                <span className="text-sm font-bold">{collectAmount(activeOrder)} ج.م</span>
+                <span className="text-sm font-bold">{collectText(activeOrder)}</span>
               </div>
 
               <div className="mt-1 text-xs text-muted">
@@ -818,7 +821,7 @@ function OrdersScreen({
                       </span>
 
                       <span className="shrink-0 text-end">
-                        <span className="block text-[13px] font-bold">{collectAmount(o)} ج.م</span>
+                        <span className="block text-[13px] font-bold">{collectText(o)}</span>
                         <span className={"block text-xs " + (isSel ? "text-navy/70" : "text-muted")}>
                           {rowKm == null ? "—" : rowKm + " كم"}
                         </span>
@@ -891,7 +894,7 @@ function OrdersScreen({
                   المطلوب تحصيله
                 </span>
                 <span className="inline-flex items-baseline gap-[5px] text-sm font-bold">
-                  <span>{collectAmount(selected)} ج.م</span>
+                  <span>{collectText(selected)}</span>
                   <small className="text-xs font-medium [unicode-bidi:isolate]">
                     نقدًا (COD)
                   </small>
@@ -1890,7 +1893,7 @@ export default function CourierApp() {
     } catch (e) {
       /* الجلسة بتبقى خلصت: api.js بيمسحها، فبنرجّع المستخدم لشاشة الدخول */
       if (e.status === 401) {
-        window.location.assign("/login");
+        window.location.assign("/login/courier");
         return;
       }
 
@@ -1973,7 +1976,7 @@ export default function CourierApp() {
     } catch (e) {
       const text = actionErrorMessage(e);
       if (e.status === 401) {
-        window.location.assign("/login");
+        window.location.assign("/login/courier");
       } else {
         setNotice({ type: "error", text });
         await loadData();
@@ -2018,7 +2021,7 @@ export default function CourierApp() {
     );
 
   const deliverOrder = (order) => {
-    if (!window.confirm("استلمت " + collectAmount(order) + " ج.م من العميل وسلّمته الطلب؟")) return;
+    if (!window.confirm(isPaid(order) ? "الطلب مدفوع بالفيزا، ما تاخدش فلوس. سلّمته للعميل؟" : "استلمت " + collectAmount(order) + " ج.م من العميل وسلّمته الطلب؟")) return;
     act(
       order.id,
       () => withTimeout(api.updateStatus(order.id, "DELIVERED", "", needsCode ? otp : undefined)),

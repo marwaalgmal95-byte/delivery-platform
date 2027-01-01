@@ -20,7 +20,7 @@ export default function MerchantShell({ children, guard = true }) {
     try { localStorage.setItem(THEME_KEY, theme); } catch { /* storage blocked */ }
   }, [theme]);
 
-  if (guard && role !== 'merchant') return <Navigate to="/login" replace state={{ from: pathname }} />;
+  if (guard && role !== 'merchant') return <Navigate to="/login/merchant" replace state={{ from: pathname }} />;
 
   return (
     <ThemeContext.Provider value={{ dark, toggle }}>

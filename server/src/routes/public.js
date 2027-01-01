@@ -25,6 +25,7 @@ export function trackRoutes(store) {
     res.json({
       id: o.id, status: o.status, governorate: o.governorate, merchantName: m?.name || null, customerName: o.customerName, address: o.address, location: o.location,
       amount: o.amount, deliveryFee: o.deliveryFee, currency: config.currency, rated: !!o.rated,
+      paymentMethod: o.paymentMethod || 'CASH', collectOnDelivery: o.collectOnDelivery ?? round2(o.amount + o.deliveryFee),
       deliveryCode: showCode ? deliveryCode(o.id) : null,
       courier: c ? { name: c.name, vehicleType: c.vehicleType, ratingAvg: c.ratingAvg, location: c.location } : null,
       history: o.history.map(({ status, at, note }) => ({ status, at, note })), createdAt: o.createdAt, updatedAt: o.updatedAt,

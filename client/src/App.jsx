@@ -17,6 +17,7 @@ import SupportInbox from './pages/operations/SupportInbox.jsx';
 import AdminQueues from './pages/operations/AdminQueues.jsx';
 
 const ROLE = { merchant: 'التجار', courier: 'المناديب', admin: 'العمليات' };
+const LOGIN = { merchant: 'merchant', courier: 'courier', admin: 'ops' };
 const LINKS = {
   merchant: [['/merchant', 'bi-grid', 'لوحة التاجر'], ['/pricing', 'bi-box-seam', 'الباقات'], ['/merchant/products', 'bi-shop', 'المنتجات']],
   admin: [['/ops', 'bi-broadcast', 'غرفة العمليات'], ['/ops/queues', 'bi-inboxes', 'طلبات محتاجة قرار'], ['/ops/messages', 'bi-chat-dots', 'الرسايل والشكاوى']],
@@ -25,14 +26,15 @@ const LINKS = {
 // Sends signed-out users to /login and wrong roles to their own home.
 function RequireRole({ roles, children }) {
   const user = session.user;
-  if (!user) return <Navigate to="/login" replace />;
+  const { pathname } = useLocation();
+  if (!user) return <Navigate to={`/login/${LOGIN[roles[0]]}`} replace state={{ from: pathname }} />;
   if (!roles.includes(user.role)) return <p className="error">الصفحة دي لحسابات {roles.map((r) => ROLE[r]).join(' و')} بس.</p>;
   return children;
 }
 
 function SignOut() {
   const nav = useNavigate();
-  return <button type="button" className="btn min-h-8 border border-slate-600 px-3 text-xs text-slate-50 hover:border-slate-400" onClick={() => { api.logout(); nav('/login'); }}>خروج</button>;
+  return <button type="button" className="btn min-h-8 border border-slate-600 px-3 text-xs text-slate-50 hover:border-slate-400" onClick={() => { const page = LOGIN[session.user?.role] || 'merchant'; api.logout(); nav(`/login/${page}`); }}>خروج</button>;
 }
 
 // Merchant and operations get the navy side menu; the courier and the public pages get a phone-first top bar.
@@ -45,6 +47,7 @@ function Frame({ children }) {
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
 
+  if (pathname === '/signup' || pathname.startsWith('/login')) return children; // full-page design of their own
   if (links) {
     return (
       <div className="flex min-h-screen flex-col lg:flex-row">
@@ -78,8 +81,9 @@ export default function App() {
     <BrowserRouter>
       <Frame>
         <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Navigate to="/login/merchant" replace />} />
+          <Route path="/login" element={<Navigate to="/login/merchant" replace />} />
+          <Route path="/login/:page" element={<Login />} />
           {/* Public pages */}
           <Route path="/signup" element={<SignUp />} />
           <Route path="/pricing" element={<Pricing />} />

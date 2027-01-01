@@ -59,7 +59,20 @@ export const VEHICLE_PRICING = Object.freeze({
 export const APPLICATION_STATUS = Object.freeze(['PENDING', 'APPROVED', 'REJECTED']);
 export const VEHICLE_REQUEST_STATUS = Object.freeze(['OPEN', 'ASSIGNED', 'COMPLETED', 'CANCELLED']);
 export const COMPLAINT_STATUS = Object.freeze(['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED']);
-export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER']);
+// How the customer pays. CASH: the courier collects the order and the delivery fee.
+// CARD: paid by card before delivery (simulated, like the plans), so the courier collects nothing.
+export const PAYMENT_METHODS = Object.freeze(['CASH', 'CARD']);
+
+// PREP_DELAY, MISSING_ITEMS and BAD_TASTE are about the merchant's own part (see MERCHANT_POINTS).
+export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER', 'PREP_DELAY', 'MISSING_ITEMS', 'BAD_TASTE']);
+// Merchant points (standing.js): points off per merchant-fault complaint, points back per good rating.
+// A merchant-fault DELAY means the order was late leaving the shop, so it counts as PREP_DELAY.
+export const MERCHANT_POINTS = Object.freeze({
+  start: 100, max: 100, warnAt: 60, suspendAt: 50, suspendDays: 3,
+  byCategory: Object.freeze({ PREP_DELAY: 5, DELAY: 5, WRONG_ITEM: 10, DAMAGED: 10, MISSING_ITEMS: 15, BAD_TASTE: 20 }),
+  otherCategory: 10, // BEHAVIOUR, PAYMENT, OTHER
+  rating: Object.freeze({ 5: 2, 4: 1 }),
+});
 // Whose fault a reviewed complaint was. Only 'merchant' lowers the merchant's rating.
 export const COMPLAINT_FAULTS = Object.freeze(['merchant', 'courier', 'customer', 'platform']);
 
