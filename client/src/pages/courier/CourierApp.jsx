@@ -440,7 +440,7 @@ function RouteMap({ order, courier, large = false }) {
     });
   }
 
-  return <MasarMap markers={markers} height={large ? 300 : 180} />;
+  return <MasarMap markers={markers} height={large ? "max(300px, min(60vh, 42vw))" : 180} />;
 }
 
 /* زرار بعرض كامل — الشكل بيتغير من variant */
