@@ -9,7 +9,7 @@ import { rankCouriers, assignOrder, autoDispatch, quoteDelivery } from '../dispa
 import { readItems, takeStock, returnStock } from './products.js';
 import { newTrackingToken, deliveryCode } from '../tracking.js';
 import { merchantStanding } from '../standing.js';
-import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById, RETURN_FAULTS } from '../constants.js';
+import { ORDER_STATUS as S, COURIER_STATUS as C, TRANSITIONS, STATUS_ACTORS, canTransition, planById, RETURN_FAULTS, PAYMENT_METHODS } from '../constants.js';
 
 const now = () => new Date().toISOString();
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -100,6 +100,7 @@ export function orderRoutes(store) {
       amount: { type: 'number', required: !req.body?.items, min: 0 }, // ignored when items are sent
       deliveryFee: { type: 'number', min: 0 },
       notes: { type: 'string', max: 300, default: '' },
+      paymentMethod: { type: 'enum', values: PAYMENT_METHODS, default: 'CASH' },
     });
     if (b.customerPhone === b.customerPhoneAlt) throw badRequest('Some fields are invalid', { customerPhoneAlt: 'must be different from customerPhone' });
     const merchantId = req.auth.role === 'merchant' ? req.auth.merchantId : b.merchantId;
@@ -122,9 +123,12 @@ export function orderRoutes(store) {
     // The server sets the fee. Only operations can override it.
     const deliveryFee = req.auth.role === 'admin' && b.deliveryFee !== undefined ? round2(b.deliveryFee) : quoteDelivery(merchant, b.location).deliveryFee;
     const t = now();
+    const amount = items ? items.amount : round2(b.amount);
     const order = {
       id: newId('ord'), merchantId, governorate: merchant.governorate, customerName: b.customerName, customerPhone: b.customerPhone, customerPhoneAlt: b.customerPhoneAlt,
-      address: b.address, location: b.location || null, amount: items ? items.amount : round2(b.amount), items: items ? items.lines : [], deliveryFee, notes: b.notes,
+      address: b.address, location: b.location || null, amount, items: items ? items.lines : [], deliveryFee, notes: b.notes,
+      // What the courier takes from the customer at the door: nothing when the customer paid by card.
+      paymentMethod: b.paymentMethod, collectOnDelivery: b.paymentMethod === 'CARD' ? 0 : round2(amount + deliveryFee), paidAt: b.paymentMethod === 'CARD' ? t : null,
       status: S.CREATED, courierId: null, fees: null, rated: false, returnReason: null, version: 0,
       trackingToken: newTrackingToken(), trackingExpiresAt: new Date(Date.now() + config.trackingDays * 86400000).toISOString(),
       dispatch: { attempts: 0, rejectedBy: [], escalatedAt: null },
@@ -144,7 +148,8 @@ export function orderRoutes(store) {
     if (!courier) throw badRequest('Some fields are invalid', { courierId: 'unknown courier' });
     if (courier.status !== C.AVAILABLE) throw conflict(`Courier is ${courier.status}, not AVAILABLE`, null, 'COURIER_UNAVAILABLE');
     if (courier.governorate !== order.governorate) throw conflict('This order is in another governorate', null, 'OTHER_GOVERNORATE');
-    const cash = await courierCash(store, courierId);
+    // A card order adds no cash, so a courier at the cash limit can still take it.
+    const cash = order.paymentMethod === 'CARD' ? 0 : await courierCash(store, courierId);
     if (cash >= config.maxCashOnHand) {
       throw conflict('Cash limit reached. Settle with operations before taking new orders.', { cashOnHand: cash, maxCashOnHand: config.maxCashOnHand }, 'CASH_LIMIT_REACHED');
     }

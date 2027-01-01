@@ -32,8 +32,10 @@ export async function postOrder(store, o) {
     const delivery = toMinor(o.fees.deliveryFee);
     const commission = toMinor(o.fees.merchantCommission);
     const courierFee = toMinor(o.fees.courierPlatformFee);
+    // Cash: the courier holds it until settlement. Card: the customer already paid the platform.
+    const paidTo = o.paymentMethod === 'CARD' ? 'platform_cash' : 'courier_cash';
     return post(store, { id: `order:${o.id}:delivered`, type: 'DELIVERY', ...base, lines: [
-      { account: 'courier_cash', amount: amount + delivery }, // cash collected from the customer
+      { account: paidTo, amount: amount + delivery }, // what the customer paid
       { account: 'merchant_payable', amount: commission - amount },
       { account: 'courier_payable', amount: courierFee - delivery },
       { account: 'platform_revenue', amount: -(commission + courierFee) },

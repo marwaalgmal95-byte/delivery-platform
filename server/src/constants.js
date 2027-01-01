@@ -59,6 +59,10 @@ export const VEHICLE_PRICING = Object.freeze({
 export const APPLICATION_STATUS = Object.freeze(['PENDING', 'APPROVED', 'REJECTED']);
 export const VEHICLE_REQUEST_STATUS = Object.freeze(['OPEN', 'ASSIGNED', 'COMPLETED', 'CANCELLED']);
 export const COMPLAINT_STATUS = Object.freeze(['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED']);
+// How the customer pays. CASH: the courier collects the order and the delivery fee.
+// CARD: paid by card before delivery (simulated, like the plans), so the courier collects nothing.
+export const PAYMENT_METHODS = Object.freeze(['CASH', 'CARD']);
+
 // PREP_DELAY, MISSING_ITEMS and BAD_TASTE are about the merchant's own part (see MERCHANT_POINTS).
 export const COMPLAINT_CATEGORIES = Object.freeze(['DELAY', 'DAMAGED', 'BEHAVIOUR', 'PAYMENT', 'WRONG_ITEM', 'OTHER', 'PREP_DELAY', 'MISSING_ITEMS', 'BAD_TASTE']);
 // Merchant points (standing.js): points off per merchant-fault complaint, points back per good rating.

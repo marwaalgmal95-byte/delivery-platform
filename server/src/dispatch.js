@@ -21,7 +21,7 @@ export async function rankCouriers(store, order) {
   for (const c of await store.list('couriers')) {
     const reason = c.governorate !== merchant.governorate ? 'OTHER_GOVERNORATE' : c.status !== C.AVAILABLE ? c.status
       : !c.location || !c.locationUpdatedAt || c.locationUpdatedAt < oldest ? 'STALE_LOCATION'
-        : (cash[c.id] || 0) >= config.maxCashOnHand ? 'CASH_LIMIT_REACHED'
+        : order.paymentMethod !== 'CARD' && (cash[c.id] || 0) >= config.maxCashOnHand ? 'CASH_LIMIT_REACHED' // card orders add no cash
           : order.dispatch?.rejectedBy.includes(c.id) ? 'REJECTED_BEFORE' : null;
     if (reason) excluded.push({ courierId: c.id, reason });
     else candidates.push({ courierId: c.id, name: c.name, distanceKm: Math.round(haversineKm(c.location, merchant.location) * 100) / 100 });
