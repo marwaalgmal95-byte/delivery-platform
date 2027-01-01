@@ -1,8 +1,10 @@
 // OWNER: Member 1 — Merchant. "آخر الطلبات" table, newest first.
 // - New orders (CREATED): a checkbox for bulk dispatch, and "وزّع تلقائي" for one.
 // - Orders with a courier: copy the tracking link, or send it on WhatsApp with the stage times.
+// - The order number opens its details (?order=<id>).
 // - Every row: how long the order has been in its stage; late / returned / cancelled show the reason.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../shared/api.js';
 import { formatDate, formatMoney } from '../../shared/format.js';
 import ShareButtons from './ShareButtons.jsx';
@@ -141,7 +143,7 @@ export default function OrdersTable({ orders, loading, error, onChange, merchant
                         </div>
                         <p className="font-bold whitespace-nowrap">{formatMoney(o.amount)}</p>
                       </div>
-                      <p className="masar-meta mt-1" dir="ltr">{o.id} · {formatDate(o.createdAt)}</p>
+                      <p className="masar-meta mt-1" dir="ltr"><Link to={`/merchant?order=${encodeURIComponent(o.id)}`} className="font-semibold text-primary hover:underline">{o.id}</Link> · {formatDate(o.createdAt)}</p>
                       <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
                         <StatusCell order={o} now={now} sla={sla} />
                         {isNew
@@ -200,7 +202,7 @@ export default function OrdersTable({ orders, loading, error, onChange, merchant
                       )}
                     </td>
                     <td>
-                      <span className="block font-bold whitespace-nowrap" dir="ltr">{o.id}</span>
+                      <Link to={`/merchant?order=${encodeURIComponent(o.id)}`} className="block font-bold whitespace-nowrap text-primary hover:underline" dir="ltr" title="تفاصيل الطلب">{o.id}</Link>
                       <span className="masar-meta whitespace-nowrap" dir="ltr">{formatDate(o.createdAt)}</span>
                     </td>
                     <td className="max-w-40">

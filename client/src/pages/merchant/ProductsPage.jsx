@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { formatMoney } from '../../shared/format.js';
 import { friendlyError } from './friendlyError.js';
 import { useCatalog } from './useCatalog.js';
+import MerchantShell, { ThemeToggle } from './MerchantShell.jsx';
 
 const EMPTY = { name: '', category: '', price: '', stock: '' };
 const LOW = 5;
@@ -54,10 +55,14 @@ export default function ProductsPage() {
   }
 
   return (
+    <MerchantShell>
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div><h1>المنتجات</h1><p className="masar-meta">{catalog.items.length} منتج{low > 0 ? ` · ${low} قرّب يخلص أو خلص` : ''}</p></div>
-        <input className="input max-w-64" type="search" placeholder="دوّر على منتج" aria-label="دوّر على منتج" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <input className="input max-w-64" type="search" placeholder="دوّر على منتج" aria-label="دوّر على منتج" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <ThemeToggle />
+        </div>
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <form className="card grid gap-3 p-4 xl:order-2" onSubmit={submit} noValidate>
@@ -95,5 +100,6 @@ export default function ProductsPage() {
         </section>
       </div>
     </div>
+    </MerchantShell>
   );
 }

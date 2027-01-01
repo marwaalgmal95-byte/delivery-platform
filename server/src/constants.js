@@ -43,8 +43,8 @@ export const STATUS_ACTORS = Object.freeze({
 // SaaS plans. Prices are monthly, in CURRENCY (config). Payment is simulated.
 export const PLANS = Object.freeze([
   { id: 'STARTER', name: 'Starter', audience: 'merchant', price: 0, monthlyOrderLimit: 50, commissionPct: 5, features: ['50 orders / month', 'Live tracking link', 'Email support'] },
-  { id: 'GROWTH', name: 'Growth', audience: 'merchant', price: 299, monthlyOrderLimit: 500, commissionPct: 3, features: ['500 orders / month', 'Priority couriers', 'Reports'] },
-  { id: 'BUSINESS', name: 'Business', audience: 'merchant', price: 799, monthlyOrderLimit: 1000, commissionPct: 2, features: ['1,000 orders / month', 'Priority couriers', 'Dedicated support'] },
+  { id: 'GROWTH', name: 'Growth', audience: 'merchant', price: 299, monthlyOrderLimit: 500, commissionPct: 3, features: ['500 orders / month', 'Reports', 'Email support'] },
+  { id: 'BUSINESS', name: 'Business', audience: 'merchant', price: 799, monthlyOrderLimit: 1000, commissionPct: 2, features: ['1,000 orders / month', 'Live reports', 'Dedicated support'] },
   { id: 'FLEET', name: 'Fleet (couriers as a service)', audience: 'company', price: 1500, pricePer: 'dedicated courier', monthlyOrderLimit: null, commissionPct: 0, features: ['Dedicated couriers for your company', 'Monthly contract', 'Ops dashboard access'] },
 ]);
 export const planById = (id) => PLANS.find((p) => p.id === id);

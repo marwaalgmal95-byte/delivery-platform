@@ -11,7 +11,9 @@ const NO = <><i className="bi bi-dash text-lg text-muted" aria-hidden="true" /><
 const ROWS = [
   { label: 'تجربة مجانية', STARTER: '14 يوم', GROWTH: NO, BUSINESS: NO, FLEET: NO },
   { label: 'لينك تتبع مباشر لعميلك', STARTER: YES, GROWTH: YES, BUSINESS: YES, FLEET: YES },
-  { label: 'أولوية عند المناديب', STARTER: NO, GROWTH: YES, BUSINESS: YES, FLEET: 'مناديب ليك لوحدك' },
+  // No «priority couriers» row: the server puts orders first only for merchants who accept returns
+  // (the return-policy switch), whatever their plan.
+  { label: 'مناديب مخصصين لشركتك', STARTER: NO, GROWTH: NO, BUSINESS: NO, FLEET: YES },
   { label: 'تقارير', STARTER: NO, GROWTH: 'عن طلباتك', BUSINESS: 'فورية: الطلبات وآراء العملاء', FLEET: 'من لوحة العمليات' },
   { label: 'الدعم', STARTER: 'بالإيميل', GROWTH: 'بالإيميل', BUSINESS: 'دعم مخصص ليك', FLEET: 'متابعة من العمليات' },
   { label: 'التعاقد', STARTER: 'اشتراك شهري', GROWTH: 'اشتراك شهري', BUSINESS: 'اشتراك شهري', FLEET: 'عقد شهري' },

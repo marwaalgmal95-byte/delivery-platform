@@ -3,9 +3,14 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import Checkout from './Checkout.jsx';
 import { friendlyError } from './friendlyError.js';
 import { FLEET_MAX, FLEET_MIN } from './planCopy.js';
+import MerchantShell from './MerchantShell.jsx';
 import { usePlans } from './usePlans.js';
 
 export default function CheckoutPage() {
+  return <MerchantShell><CheckoutContent /></MerchantShell>;
+}
+
+function CheckoutContent() {
   const { plans, merchant, loading, error, refresh } = usePlans();
   const [params] = useSearchParams();
   if (loading) return <div className="card h-96 animate-pulse bg-line/40" aria-busy="true" />;
