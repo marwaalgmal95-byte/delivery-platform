@@ -10,7 +10,7 @@ const MIN_ORDERS = 5; // below this there is too little to judge by
 
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 
-// Orders per calendar month (not cancelled), this month and the two before it, oldest first.
+// Orders per calendar month (not cancelled), this month and the ones before it, oldest first.
 export function lastMonths(orders, now, n = 3) {
   const d = new Date(now);
   return Array.from({ length: n }, (_, i) => {
@@ -66,6 +66,6 @@ export function planReport({ plans, currentId, orders, usedThisMonth, now }) {
     verdict, target, saving, current, options, cheapest: cheapest?.plan || null,
     last30, projected, expected, usedThisMonth, day, daysInMonth, runsOutDay,
     perOrder: current && expected ? current.total / expected : null,
-    months: lastMonths(orders, now), monthStart: startOfMonth(d).toISOString(),
+    months: lastMonths(orders, now, 6), monthStart: startOfMonth(d).toISOString(),
   };
 }

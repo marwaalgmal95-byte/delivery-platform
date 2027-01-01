@@ -28,6 +28,7 @@ const VIEWS = [
   { id: 'orders', label: 'الطلبات', icon: 'bi-box-seam' },
   { id: 'complaints', label: 'الشكاوى', icon: 'bi-chat-left-text' },
   { id: 'rating', label: 'تقييمي', icon: 'bi-star' },
+  { id: 'report', label: 'تقرير الباقة', icon: 'bi-bar-chart-line' },
 ];
 const VIEW_IDS = new Set(VIEWS.map((v) => v.id));
 
@@ -96,7 +97,7 @@ export default function MerchantDashboard() {
 
       {view !== 'rating' && <PointsCard standing={account.merchant?.standing} />}
 
-      <nav className="flex gap-1 rounded-btn bg-card p-1 shadow-sm justify-self-start" aria-label="أقسام لوحة التاجر">
+      <nav className="grid grid-cols-2 gap-1 rounded-btn bg-card p-1 shadow-sm sm:flex sm:justify-self-start" aria-label="أقسام لوحة التاجر">
         {VIEWS.map((v) => (
           <button
             key={v.id}
@@ -112,6 +113,7 @@ export default function MerchantDashboard() {
 
       {view === 'complaints' && <ComplaintsPanel orders={orders} />}
       {view === 'rating' && <RatingPage />}
+      {view === 'report' && <PlanReport orders={orders} merchant={account.merchant} loading={loading || account.loading} />}
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px] ${view === 'orders' ? '' : 'hidden'}`}>
         {/* Right column (RTL): numbers and orders */}
@@ -126,7 +128,6 @@ export default function MerchantDashboard() {
             failed={noOrders}
           />
           <PlanUsage usage={account.merchant?.usage} />
-          <PlanReport orders={orders} merchant={account.merchant} loading={loading || account.loading} />
           <StatusChart orders={orders} loading={loading} failed={noOrders} />
 
           <OrdersTable
