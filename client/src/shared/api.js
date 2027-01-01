@@ -42,6 +42,7 @@ export const api = {
   meta: () => request('/meta'),
   plans: () => request('/plans'),
   track: (orderId) => request(`/track/${orderId}`),
+  trackVehicle: (token) => request(`/track/vehicle/${token}`), // the link from requestVehicle().trackingPath
   rateDelivery: (orderId, { phone, stars, comment }) => post(`/track/${orderId}/rating`, { phone, stars, comment }),
   applyAsCourier: (form) => post('/courier-applications', form),
   vehiclePricing: () => request('/vehicle-requests/pricing'),

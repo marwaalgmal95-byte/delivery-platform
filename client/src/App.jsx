@@ -11,6 +11,7 @@ import CourierApp from './pages/courier/CourierApp.jsx';
 import JoinAsCourier from './pages/courier/JoinAsCourier.jsx';
 import CustomerTracking from './pages/customer/CustomerTracking.jsx';
 import RequestVehicle from './pages/customer/RequestVehicle.jsx';
+import VehicleTracking from './pages/customer/VehicleTracking.jsx';
 import Complaint from './pages/customer/Complaint.jsx';
 import OperationsDashboard from './pages/operations/OperationsDashboard.jsx';
 import SupportInbox from './pages/operations/SupportInbox.jsx';
@@ -93,6 +94,8 @@ export default function App() {
           <Route path="/join" element={<JoinAsCourier />} />
           <Route path="/track/:orderId" element={<CustomerTracking />} />
           <Route path="/vehicle" element={<RequestVehicle />} />
+          {/* The customer's own page for a vehicle job: the link from the request, not the request id. */}
+          <Route path="/vehicle/track/:token" element={<VehicleTracking />} />
           <Route path="/complaints/new" element={<Complaint />} />
           {/* Signed-in pages */}
           <Route path="/merchant" element={<RequireRole roles={['merchant']}><MerchantDashboard /></RequireRole>} />

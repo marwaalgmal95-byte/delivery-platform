@@ -28,6 +28,8 @@ export const config = Object.freeze({
   // When true, a courier needs the customer's 4-digit code to set DELIVERED
   requireDeliveryCode: process.env.REQUIRE_DELIVERY_CODE === 'true',
   trackingDays: num(process.env.TRACKING_DAYS, 30),
+  // Vehicle jobs: the platform's share of the estimated price (a percentage, taken from the courier's side).
+  vehicleCommissionPct: num(process.env.VEHICLE_COMMISSION_PCT, 10),
 });
 
 export const isProd = process.env.NODE_ENV === 'production';

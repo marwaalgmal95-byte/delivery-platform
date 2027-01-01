@@ -16,10 +16,13 @@ export async function rankCouriers(store, order) {
   if (!merchant?.location) throw conflict('Set the merchant location first', null, 'PICKUP_LOCATION_MISSING');
   const cash = await cashByCourier(store);
   const oldest = new Date(Date.now() - config.maxLocationAgeSeconds * 1000).toISOString();
+  // A courier already carrying a vehicle job is not free for a delivery order (see public.js for the other direction).
+  const onVehicleJob = new Set((await store.list('vehicle_requests', { status: 'ASSIGNED' })).map((v) => v.courierId));
   const candidates = [];
   const excluded = [];
   for (const c of await store.list('couriers')) {
     const reason = c.governorate !== merchant.governorate ? 'OTHER_GOVERNORATE' : c.status !== C.AVAILABLE ? c.status
+      : onVehicleJob.has(c.id) ? 'ON_VEHICLE_JOB'
       : !c.location || !c.locationUpdatedAt || c.locationUpdatedAt < oldest ? 'STALE_LOCATION'
         : order.paymentMethod !== 'CARD' && (cash[c.id] || 0) >= config.maxCashOnHand ? 'CASH_LIMIT_REACHED' // card orders add no cash
           : order.dispatch?.rejectedBy.includes(c.id) ? 'REJECTED_BEFORE' : null;

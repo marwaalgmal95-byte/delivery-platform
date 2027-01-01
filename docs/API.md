@@ -76,6 +76,7 @@ A courier holding `maxCashOnHand` (3000) or more gets `409 CASH_LIMIT_REACHED` o
 - On **RETURNED** the platform covers the courier: **+3 fee-free orders** (`courier.feeCredits`). The next deliveries charge 0 until credits run out.
 - Merchants who switch on `returnPolicyAccepted` (they take back undelivered goods) get **priority**: their orders appear first in couriers' available list (`priority: true`).
 - Couriers see customer phones only after the order is assigned to them.
+- **Vehicle jobs**: the platform takes `vehicleCommissionPct` (10% by default, `VEHICLE_COMMISSION_PCT`) of the estimated price. It is worked out when the request is created and kept on it as `commission`, with `courierNet = estimatedPrice − commission`, so an old job keeps the rate it was quoted with. It shows on the courier's job card and never on the customer's page.
 
 ## Orders
 | Method | Path | Body / query | Who |
@@ -150,10 +151,11 @@ For couriers, `GET /orders` and `GET /orders/:id` add `pickup: { name, address, 
 | Method | Path | Body | Page |
 |---|---|---|---|
 | GET | `/track/:token` | the secret link from `order.trackingPath` (not the order id; demo orders `ord-1001`…`ord-1017` keep short links; expires after 30 days) → status, history, merchantName, courier `{ name, vehicleType, ratingAvg, location }` — no phones | Customer tracking |
+| GET | `/track/vehicle/:token` | the secret link from `vehicleRequest.trackingPath` (not the request id; expires after `trackingDays`) → status, vehicleType, pickup/dropoff addresses + points, scheduledAt, cargoDescription, estimatedPrice, `assignedAt`/`closedAt`, and `courier { name, vehicleType, ratingAvg, location }` once the job is taken — no phones, no commission | Follow a vehicle job |
 | POST | `/track/:token/rating` | `{ phone (one of the 2 order phones), stars 1–5, comment? }` — only after DELIVERED, once | Rate your courier |
 | POST | `/courier-applications` | `{ name, email, password, phone, phoneAlt?, governorate, city?, vehicleType, experienceYears? }` | Join as a courier |
-| GET | `/vehicle-requests/pricing` | → base + per-km by vehicle | Request a vehicle |
-| POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone, governorate?, pickupLocation?, dropoffLocation? }` → `estimatedPrice` | Request a vehicle |
+| GET | `/vehicle-requests/pricing` | → base + per-km by vehicle, and `commissionPct` | Request a vehicle |
+| POST | `/vehicle-requests` | `{ vehicleType, pickupAddress, dropoffAddress, distanceKm, scheduledAt, cargoDescription, contactName, contactPhone, governorate?, pickupLocation?, dropoffLocation? }` → `estimatedPrice`, `commission`, `courierNet`, `trackingPath` (the customer's link) | Request a vehicle |
 | POST | `/complaints` | `{ category, message, orderId?, againstRole?, contactName?, contactPhone (required when not signed in) }` | Complaints (customer, merchant, courier) |
 
 `vehicleType`: `bicycle · motorcycle · car · quarter_truck · half_truck` (vehicle requests: motorcycle and up).
@@ -167,7 +169,7 @@ Complaint `category`: `DELAY · DAMAGED · BEHAVIOUR · PAYMENT · WRONG_ITEM ·
 | GET / PATCH | `/complaints?status=` · `/:id` | `{ status: IN_REVIEW \| RESOLVED \| REJECTED, resolution, fault? }` (resolution required to close) |
 | GET | `/vehicle-requests?status=` | couriers see OPEN ones for their vehicle + their own |
 | PATCH | `/vehicle-requests/:id/release` | the courier gives an assigned job back (ASSIGNED → OPEN) |
-| PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }` |
+| PATCH | `/vehicle-requests/:id/assign` · `/:id/status` | courier with the matching vehicle, or admin · `{ status: COMPLETED \| CANCELLED }`. A courier on a delivery order gets `409 COURIER_ON_DELIVERY`, and one on a vehicle job gets `409 COURIER_ON_VEHICLE_JOB` on a delivery order — one courier, one job |
 | GET | `/meta` | all enums, transitions, fees, currency (public) |
 
 ## Governorates
@@ -187,5 +189,5 @@ The API stores and returns UTC. Show dates and money with `client/src/shared/for
 | 402 | `PLAN_LIMIT_REACHED` |
 | 403 | `FORBIDDEN` (wrong role) |
 | 404 | `NOT_FOUND` (also for other tenants' data) |
-| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `ORDER_TAKEN`, `ORDER_CHANGED`, `OFFER_EXPIRED`, `OTHER_GOVERNORATE`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `TOO_MANY_ATTEMPTS` (429: 30 wrong passwords for one account in 15 minutes), `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
+| 409 | `INVALID_TRANSITION`, `COURIER_UNAVAILABLE`, `COURIER_ON_DELIVERY`, `COURIER_ON_VEHICLE_JOB`, `ORDER_TAKEN`, `ORDER_CHANGED`, `OFFER_EXPIRED`, `OTHER_GOVERNORATE`, `CASH_LIMIT_REACHED`, `DISPATCH_ESCALATED`, `PICKUP_LOCATION_MISSING`, `CODE_LOCKED`, `NOTHING_TO_SETTLE`, `ALREADY_SETTLED`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `EMAIL_TAKEN`, `TOO_MANY_ATTEMPTS` (429: 30 wrong passwords for one account in 15 minutes), `ALREADY_RATED`, `NOT_DELIVERED`, `VEHICLE_MISMATCH` |
 | 500 | `INTERNAL` |

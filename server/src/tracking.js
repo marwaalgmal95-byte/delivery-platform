@@ -16,3 +16,11 @@ export async function findTracked(store, key) {
 
 // Computed from the server secret, so the code is never stored anywhere.
 export const deliveryCode = (orderId) => String(createHmac('sha256', config.jwtSecret).update(`delivery:${orderId}`).digest().readUInt32BE(0) % 10000).padStart(4, '0');
+
+// A vehicle job is opened the same way: by its own secret token, never by the request id.
+export async function findTrackedVehicle(store, token) {
+  if (!token) return null;
+  const v = await store.findOne('vehicle_requests', { trackingToken: token });
+  if (!v) return null;
+  return v.trackingExpiresAt && v.trackingExpiresAt < new Date().toISOString() ? null : v;
+}
